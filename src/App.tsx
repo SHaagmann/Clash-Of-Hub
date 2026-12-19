@@ -119,6 +119,7 @@ function Header({props,route,toggle}:{props:GlobalProps;route:Route;toggle:()=>v
             <h3>Spielerdaten abrufen</h3>
             <p className="small muted">{a.demo?'Verknüpfe dein eigenes Dorf über Spielertag und API-Schlüssel.':'Hinterlege einen API-Schlüssel für dieses Dorf, um dein Profil direkt bei Supercell abzurufen.'}</p>
             <a className="btn primary" href={a.demo?'#accounts?new=1':'#accounts?api=1'}>{a.demo?'Dorf hinzufügen':'API-Schlüssel hinterlegen'}</a>
+            <a className="btn" href="#accounts?import=1">Dorf aus dem Spiel importieren</a>
           </div>}
         </div>}
       </div>

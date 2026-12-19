@@ -20,7 +20,7 @@ export interface Snapshot {
 export interface Account {
   id:string; name:string; tag:string; demo?:boolean; th:number; bh:number; trophies:number; builderTrophies:number
   clan:string; donations:number; received:number; achievements:{name:string;stars:number;value:number;target:number}[]
-  synced?:number; autoSync:boolean; hasKey?:boolean
+  synced?:number; exported?:number; autoSync:boolean; hasKey?:boolean
   builders:number; baseBuilders:number; pass:number; strategy:Strategy
   levels:Record<string,number>; priorities:Record<string,number>; jobs:Job[]; history:Snapshot[]
 }

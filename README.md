@@ -28,7 +28,9 @@ Mit **IP-Adresse anzeigen** ermittelst du beim Hinzufügen eines Dorfs oder in d
 
 Die Schlüssel liegen verschlüsselt in einem getrennten IndexedDB-Speicher. Wer Zugriff auf dasselbe Browserprofil oder dieselbe Web-Herkunft hat, kann sie verwenden. Backups enthalten keine API-Schlüssel. Nach einer vollständigen Wiederherstellung musst du die Schlüssel erneut eintragen. Siehe [Einrichtung und Datenschutz](docs/sync.md).
 
-Gebäude, Mauerstücke und Timer liefert die Spieler-API nicht. Trage sie manuell ein oder ergänze unterstützte Level über einen Dorfexport.
+Für Gebäude, Mauern und Timer öffne den [Dorfimport ohne Schlüssel](https://shaagmann.github.io/Clash-Of-Hub/#accounts?import=1). Kopiere im Spiel unter **Einstellungen → Weitere Einstellungen → Datenexport** das JSON, füge es ein und bestätige die Vorschau. Bei aktiven Boosts können die übernommenen Endzeiten abweichen. Wiederhole den Import für neue Daten.
+
+Kann der Browser die Profilantwort nicht lesen, lässt sich der Schlüssel im Formular separat an der Supercell-Länderliste testen. Der Dorfimport funktioniert unabhängig von dieser Verbindung.
 
 Die PWA speichert nach dem ersten vollständigen Laden auch die Spieldaten und Grafiken offline. Browsermitteilungen zu Timern benötigen die Freigabe und eine aktive App. Unter **Einstellungen → Stream Deck** kannst du Direktlinks für die Aktion „Webseite“ kopieren. Der Standardbrowser verwendet sein lokales Profil.
 

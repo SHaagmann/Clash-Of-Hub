@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {testSupercellKey,HiddenProfileError} from '../src/services/supercell'
 import {keyInfoFor,tokenOf} from '../src/services/credentials'
 import {compareIp} from '../src/services/keyInfo'
 import {fetchPlayer,newAccount} from '../src/services/accounts'
@@ -50,7 +51,7 @@ test('when the browser hides a response the reachability test omits credentials'
     assert.equal(options.redirect,'error')
     return new Response(null,{status:200})
   })
-  await assert.rejects(fetchPlayer(account,[],token),/Supercell ist erreichbar/)
+  await assert.rejects(fetchPlayer(account,[],token),e=>e instanceof HiddenProfileError&&e.message.includes('Supercell ist erreichbar'))
   assert.equal(stub.mock.callCount(),2)
 })
 
@@ -67,4 +68,27 @@ test('no extra requests after timeouts or visible HTTP errors, and raw replies s
 test('a failed connection check does not claim that a key is invalid',async t=>{
   t.mock.method(globalThis,'fetch',async()=>{throw new TypeError('Failed to fetch')})
   await assert.rejects(fetchPlayer(account,[],token),/Verbindungstest ohne Schlüssel/)
+})
+
+test('separate location check uses only Supercell and never sends the village tag',async t=>{
+  const stub=t.mock.method(globalThis,'fetch',async(url:string,options:RequestInit)=>{
+    assert.equal(url,'https://api.clashofclans.com/v1/locations?limit=1')
+    assert.equal(options.method,'GET')
+    assert.deepEqual(options.headers,{Authorization:'Bearer '+token})
+    assert.equal(options.credentials,'omit')
+    assert.equal(options.redirect,'error')
+    assert.equal(options.referrerPolicy,'no-referrer')
+    assert.equal(options.cache,'no-store')
+    return Response.json({items:[{id:32000000}]})
+  })
+  await testSupercellKey('Bearer '+token)
+  assert.equal(stub.mock.callCount(),1)
+  stub.mock.mockImplementation(async()=>Response.json({message:'private content'},{status:403}))
+  await assert.rejects(testSupercellKey(token),/Zugriff gesperrt/)
+  stub.mock.mockImplementation(async()=>Response.json({items:[]}))
+  await assert.rejects(testSupercellKey(token),/keine lesbare Antwort/)
+  stub.mock.mockImplementation(async()=>{throw new TypeError('network')})
+  await assert.rejects(testSupercellKey(token),/keine lesbare Antwort/)
+  await assert.rejects(testSupercellKey('ABC12345'),/Dorf-Token/)
+  assert.equal(stub.mock.callCount(),4)
 })

@@ -41,10 +41,21 @@ ClashHub speichert Dorfprofile, Planungen und Verlauf im lokalen Browserprofil. 
 1. Überprüfe, dass du den vollständigen Schlüssel aus **My Account** im Entwicklerportal für **Clash of Clans** kopiert hast. Kurze Codes aus dem Spiel erkennt ClashHub bereits vor dem Abruf.
 2. Klicke im Formular auf **IP-Adresse anzeigen**. Bei einer Abweichung wechsle ins freigegebene Netz oder erstelle mit der angezeigten IP einen neuen Schlüssel.
 3. Lautet die Meldung **„Supercell ist erreichbar“**, war ein separater Verbindungstest (`OPTIONS` am selben Profilendpunkt ohne API-Schlüssel) erfolgreich. Der Browser hat die Profilantwort verborgen. Das kann etwa passieren, wenn Supercell den Zugriff verweigert und die Antwort keine CORS-Freigabe enthält. Prüfe, ob der Schlüssel noch im Portal vorhanden ist, und kopiere ihn vollständig neu. Ist auch der Verbindungstest fehlgeschlagen, prüfe Internetzugang, VPN und Inhaltsblocker.
-4. Bei anhaltenden Problemen kannst du über **Accounts → Importieren** einen Dorfexport übernehmen. Ein fehlgeschlagener Abruf verändert weder bisherige Dorfdaten noch einen bereits gespeicherten Schlüssel. Gib Schlüssel und Dorf-Token nie in Support-Nachrichten weiter.
+4. Wähle im Formular **Schlüssel bei Supercell testen**. Der Browser ruft auf Knopfdruck die Länderliste direkt bei Supercell ab (`GET /v1/locations?limit=1`). Er sendet den eingegebenen Schlüssel ohne Spielertag. Eine lesbare Länderliste bestätigt den Zugriff auf diesen Endpunkt. Prüfe dann, ob du den Spielertag aus deinem Profil statt des Clantags eingegeben hast. Bleibt auch die Testantwort verborgen, lässt sich die Ursache im Browser nicht eindeutig bestimmen.
+5. Unter der Fehlermeldung kannst du **Dorf aus dem Spiel importieren** wählen. Dabei muss der Tag des Exports zum eingegebenen Dorf passen. Der neue, ungeprüfte Schlüssel wird verworfen. Ein fehlgeschlagener Abruf verändert weder bisherige Dorfdaten noch einen bereits gespeicherten Schlüssel. Gib Schlüssel und Dorf-Token nie in Support-Nachrichten weiter.
+
+## Dorf direkt aus dem Spiel übernehmen
+
+1. Öffne in Clash of Clans **Einstellungen → Weitere Einstellungen → Datenexport** und kopiere die Dorfdaten im JSON-Format. Die Bezeichnung kann je nach Spielversion abweichen.
+2. Öffne den [Dorfimport](https://shaagmann.github.io/Clash-Of-Hub/#accounts?import=1). Mit **Aus Zwischenablage einfügen** liest ClashHub auf Knopfdruck den kopierten Export. Wenn der Browser das blockiert, füge ihn ins Textfeld ein und wähle **Import prüfen**.
+3. Kontrolliere Spielertag und Rathaus in der Vorschau. Du kannst einen Anzeigenamen vergeben und erkannte laufende Upgrades übernehmen. Bei bestehenden Dörfern ist die Timerübernahme zunächst ausgeschaltet. Erst **Jetzt importieren** speichert die Änderungen.
+
+Der Import verarbeitet die Daten lokal und benötigt keinen API-Schlüssel. Gebäude, Mauern, Truppen, Helden und weitere bekannte Objekte werden über die Spiel-IDs erkannt. Bei gleichem Tag aktualisiert ClashHub das vorhandene Dorf. Unbekannte Objekte werden übersprungen. Der Export enthält keine aktuellen Trophäen, Clan- oder Spendenwerte. Er ist eine Momentaufnahme. Für neue Daten wiederholst du den Import. Eine schon eingerichtete API-Synchronisierung bleibt bestehen.
+
+Für laufende Upgrades verwendet ClashHub den Exportzeitpunkt und die Restsekunden. Bei aktivierter Übernahme ersetzen erkannte Timer die Planung für diese Objekte. Ohne Zeitstempel, bei Gruppeneinträgen, Ausrüstungsumbauten oder Superladungen wird kein Timer angesetzt. Prüfe bei Beschleunigungen die Endzeiten und bei identischen Gebäuden die Zuordnung im Planer.
 
 ## Manuell und per JSON
 
-Du kannst ein Dorf ohne Schlüssel unter **Account hinzufügen → Manuell** führen. Wenn das Spiel in den erweiterten Einstellungen einen Dorfexport anbietet, kopiere dessen JSON. Wähle **Accounts → Importieren**, füge den Inhalt ein, prüfe die Vorschau und bestätige. Gebäude, Mauern, Truppen, Helden und weitere bekannte Objekte werden über die Spiel-IDs erkannt. Bei gleichem Tag aktualisiert ClashHub das vorhandene Dorf. Unbekannte Objekte werden übersprungen. Laufende Timer erfasst du im Planer. Bei identischen Gebäuden liefert der Export keine feste Nummerierung. Prüfe deshalb die Zuordnung zu deinen Plänen.
+Du kannst ein Dorf ohne Schlüssel unter **Account hinzufügen → Manuell** führen. Für Backups, Dorfexporte und Spielerprofile öffnest du **Accounts → Importieren**.
 
 Ein einzelnes Profil im offiziellen API-Format kannst du ebenfalls als JSON importieren. Ein solcher Profilimport erhält bereits zugeordnete Schlüssel. Die Browser-App benötigt keine zusätzlichen Skripte und keinen Server.

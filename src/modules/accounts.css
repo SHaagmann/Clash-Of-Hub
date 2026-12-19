@@ -37,3 +37,11 @@
 }
 .key-explanation {margin-top:7px}
 .key-explanation summary {cursor:pointer;color:var(--purple);font-weight:550}
+.export-help,.sync-recovery {display:grid;gap:8px;min-width:0;padding:14px;background:#a579ff0c;border:1px solid #a579ff38;border-radius:12px}
+.export-help ol {padding-left:20px;list-style:decimal;font-size:14px}
+.export-help li+li {margin-top:5px}
+.export-help li::marker {color:var(--gold);font-weight:650}
+.sync-recovery {font-size:14px}
+.sync-recovery .btn {width:100%}
+.sync-recovery .confirmed {color:var(--green)}
+.dialog .field textarea {overflow-wrap:anywhere;resize:vertical}

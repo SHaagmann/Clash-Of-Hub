@@ -117,3 +117,86 @@ test('no secrets or untrusted text are disclosed by API errors', async t => {
   await assert.rejects(fetchPlayer({...account,tag:'../wrong'},data,'secret'),/Spielertag/)
   assert.equal(stub.mock.callCount(),1)
 })
+
+test('village import places running upgrades at the original export time and keeps their IDs on repeat',()=>{
+  const timestamp=Math.floor(Date.now()/1000)-60
+  const file={
+    tag:player.tag,timestamp,
+    buildings:[{data:1000001,lvl:15},{data:1000008,lvl:16,cnt:2},{data:1000008,lvl:16,timer:3600}],
+    buildings2:[{data:1000034,lvl:8,timer:7200}],
+    heroes:[{data:28000001,lvl:82,timer:1200}],
+    units:[{data:4000000,lvl:9,timer:4567}],
+    pets:[{data:73000003,lvl:4,timer:900}],
+  }
+  const state=demo(data)
+  const preview=readImport(file,state,data)
+  assert.equal(preview.type,'village')
+  assert.equal(preview.timers.length,5)
+  assert.equal(preview.account.jobs.length,0)
+  assert.equal(state.accounts.length,1)
+  const result=readImport(file,state,data,{timers:true,name:' Nebelheim '})
+  assert.equal(result.type,'village')
+  const saved=mergeState(state,result.patch,data)
+  const a=saved.accounts.at(-1)!
+  assert.equal(a.name,'Nebelheim')
+  assert.equal(a.exported,timestamp*1000)
+  assert.equal(a.synced,undefined)
+  assert.equal(a.autoSync,false)
+  assert.equal(a.jobs.length,5)
+  const cannon=a.jobs.find(j=>j.key==='cannon:0')!
+  assert.equal(cannon.started,timestamp*1000)
+  assert.equal(cannon.end,(timestamp+3600)*1000)
+  assert.equal(cannon.to,17)
+  const repeat=readImport(file,saved,data,{timers:true})
+  assert.equal(repeat.type,'village')
+  assert.equal(repeat.overwrite,true)
+  assert.deepEqual(repeat.account.jobs,a.jobs)
+  assert.equal(repeat.account.name,a.name)
+  const restored=readImport(JSON.parse(backup(saved)),state,data)
+  assert.equal(restored.patch.accounts.at(-1)!.exported,a.exported)
+  assert.throws(()=>readImport({...file,timestamp:timestamp-10},saved,data),/neueren Export/)
+  assert.throws(()=>readImport({...file,timestamp:timestamp+3600},saved,data),/Zukunft/)
+})
+
+test('timer import is optional and preserves unrelated local data, plans and API association',()=>{
+  const a=newAccount('Eigenes Dorf',15,player.tag)
+  a.hasKey=true
+  a.autoSync=true
+  a.levels['cannon:1']=16
+  a.jobs=[
+    {id:'running',key:'cannon:1',to:17,magic:'none',started:Date.now()-120000,end:Date.now()+10000},
+    {id:'manual',key:'archer-queen:0',to:83,magic:'book'},
+  ]
+  const timestamp=Math.floor(Date.now()/1000)-30
+  const file={tag:a.tag,timestamp,
+    buildings:[{data:1000001,lvl:15},{data:1000008,lvl:16},{data:1000008,lvl:16,timer:900}],
+    heroes:[{data:28000001,lvl:82,timer:5}],
+  }
+  const preview=fromVillage(file,a,data)
+  assert.deepEqual(preview.jobs,a.jobs)
+  const active=fromVillage(file,a,data,{timers:true})
+  assert.equal(active.timers.length,1)
+  assert.equal(active.jobs[0].id,'running')
+  assert.equal(active.jobs[0].key,'cannon:1')
+  assert.equal(active.jobs[0].end,(timestamp+900)*1000)
+  assert.deepEqual(active.jobs[1],a.jobs[1])
+  const state={...demo(data),accounts:[a],active:a.id}
+  const result=readImport(file,state,data,{timers:true})
+  assert.equal(result.type,'village')
+  assert.equal(result.account.hasKey,true)
+  assert.equal(result.account.autoSync,true)
+  assert.equal(result.account.id,a.id)
+  assert.equal(result.account.name,a.name)
+  assert.throws(()=>fromVillage({...file,tag:'#28G'},a,data),/Spielertag/)
+})
+
+test('does not fabricate timers for gear-ups, supercharges, groups or missing timestamps',()=>{
+  const a=newAccount('A',15,player.tag)
+  const file={tag:a.tag,timestamp:Math.floor(Date.now()/1000),buildings:[
+    {data:1000001,lvl:15},{data:1000008,lvl:16,gear_up:0,timer:150},
+    {data:1000008,lvl:16,supercharge:1,timer:150},{data:1000008,lvl:16,cnt:2,timer:150},
+  ]}
+  assert.deepEqual(fromVillage(file,a,data,{timers:true}).jobs,[])
+  const noTime={...file,timestamp:undefined,units:[{data:4000000,lvl:9,timer:3600}]}
+  assert.deepEqual(fromVillage(noTime,a,data,{timers:true}).jobs,[])
+})

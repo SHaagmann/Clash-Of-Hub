@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
-import { ArrowDownToLine, ArrowUpFromLine, Check, ChevronRight, CirclePlus, Eye, EyeOff, ExternalLink, KeyRound, ShieldCheck, GitCompare, Medal, Pencil, RefreshCw, Shield, Trash2, Trophy, Users } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowDownToLine, ArrowUpFromLine, ClipboardPaste, Check, ChevronRight, CirclePlus, Eye, EyeOff, ExternalLink, KeyRound, ShieldCheck, GitCompare, Medal, Pencil, RefreshCw, Shield, Trash2, Trophy, Users } from 'lucide-react'
 import { PublicIp } from '../components/PublicIp'
+import { HiddenProfileError, testSupercellKey } from '../services/supercell'
 import { keyInfoFor } from '../services/credentials'
 import type { KeyInfo } from '../services/keyInfo'
 import { Art } from '../components/Art'
@@ -15,98 +16,148 @@ function errorText(error: unknown) {
     : error instanceof Error ? error.message : 'Bitte Eingaben prüfen.'
 }
 
-export function Transfer(props: GlobalProps) {
-  const { state, data, toast, save } = props
-  const [dialog, setDialog] = useState(false)
-  const [json, setJson] = useState('')
-  const [preview, setPreview] = useState<ReturnType<typeof readImport>>()
-  const [error, setError] = useState('')
-  function exportFile() {
-    const blob = new Blob([backup(state)], { type: 'application/json' })
-    const anchor = document.createElement('a')
-    anchor.href = URL.createObjectURL(blob)
-    anchor.download = 'ClashHub-' + new Date().toISOString().slice(0, 10) + '.json'
-    anchor.click()
-    window.setTimeout(() => URL.revokeObjectURL(anchor.href), 5000)
-  }
-  function inspect(value: string) {
-    setError('')
-    try {
-      setPreview(readImport(JSON.parse(value), state, data))
-      setJson(value)
-    } catch (e) { setError(errorText(e)) }
-  }
-  function close() {
-    setDialog(false)
-    setJson('')
-    setPreview(undefined)
-    setError('')
-  }
+function exportFile(state:GlobalProps['state']) {
+  const blob = new Blob([backup(state)], { type: 'application/json' })
+  const anchor = document.createElement('a')
+  anchor.href = URL.createObjectURL(blob)
+  anchor.download = 'ClashHub-' + new Date().toISOString().slice(0, 10) + '.json'
+  anchor.click()
+  window.setTimeout(() => URL.revokeObjectURL(anchor.href), 5000)
+}
 
+export function Transfer(props:GlobalProps) {
+  const [dialog,setDialog]=useState(false)
   return <>
-    <button className="btn" onClick={() => setDialog(true)}><ArrowUpFromLine size={16}/> Importieren</button>
-    <button className="btn" onClick={exportFile}><ArrowDownToLine size={16}/> Backup speichern</button>
-    {dialog && <Modal title="Daten importieren" onClose={close}>
-      <div className="stack">
-        {!preview ? <>
-          <p className="muted">Lade ein ClashHub-Backup, einen Dorfexport aus dem Spiel oder ein Spielerprofil der CoC-API. Die Datei bleibt auf deinem Gerät.</p>
-          <label className="field">JSON-Datei auswählen
-            <input type="file" accept=".json,application/json" onChange={async event => {
-              const file = event.target.files?.[0]
-              event.target.value = ''
-              if (!file) return
-              if (file.size > MAX_BACKUP_SIZE) return setError('Bitte wähle eine Datei bis 25 MB.')
-              try { inspect(await file.text()) }
-              catch { setError('Die Datei ließ sich nicht öffnen.') }
-            }}/>
-          </label>
-          <label className="field">Oder JSON einfügen
-            <textarea rows={5} value={json} onChange={e => setJson(e.target.value)} maxLength={MAX_BACKUP_SIZE} placeholder={'{ "tag": "#…", … }'}/>
-          </label>
-          {error && <p className="account-error" role="alert">{error}</p>}
-          <button className="btn primary" disabled={!json.trim()} onClick={() => inspect(json)}>Import prüfen</button>
-        </> : <>
-          {preview.type === 'backup' ? <>
-            <h3>Backup mit {preview.patch.accounts.length} Accounts</h3>
-            <p className="account-error">Dieses Backup ersetzt alle lokalen Accounts, Verläufe und Baupläne. Gespeicherte API-Schlüssel werden entfernt. Hinterlege sie nach dem Import erneut.</p>
-            <button className="btn" onClick={exportFile}>Vorher lokale Daten sichern</button>
-          </> : <>
-            <div className="row">
-              <Art name={'th-' + preview.account.th} size={64}/>
-              <div><h3>{preview.account.name}</h3>
-                <span className="small muted">{preview.account.tag} · Rathaus {preview.account.th}</span></div>
-            </div>
-            <p>{preview.overwrite ? 'Der Account mit diesem Tag wird aktualisiert.' : 'Ein neuer Account wird angelegt.'} {preview.type === 'api'
-              ? 'Deine Gebäude, Mauern und Timer bleiben erhalten.'
-              : 'Erkannte Gebäude und Mauern werden übernommen. Prüfe anschließend die Zuordnung gleicher Gebäude und laufende Timer im Planer.'}</p>
-          </>}
-          <div className="between">
-            <button className="btn" onClick={close}>Abbrechen</button>
-            <button className="btn primary" onClick={() => {
-              try {
-                // Re-read against the current accounts in case a sync just finished.
-                if (preview.type === 'backup') save(preview.patch)
-                else {
-                  const current = readImport(JSON.parse(json), state, data)
-                  if (current.type === 'backup' || current.overwrite !== preview.overwrite) {
-                    close()
-                    return toast('Account geändert. Bitte Import erneut prüfen.')
-                  }
-                  save(current.patch)
-                }
-                close()
-                toast('Daten importiert.')
-              } catch (e) { setError(errorText(e)) }
-            }}>{preview.type === 'backup' ? 'Alle Daten ersetzen' : 'Jetzt importieren'}</button>
-          </div>
-          {error && <p role="alert" className="account-error">{error}</p>}
-        </>}
-      </div>
-    </Modal>}
+    <button className="btn" onClick={()=>setDialog(true)}><ArrowUpFromLine size={16}/> Importieren</button>
+    <button className="btn" onClick={()=>exportFile(props.state)}><ArrowDownToLine size={16}/> Backup speichern</button>
+    {dialog&&<ImportDialog props={props} close={()=>setDialog(false)}/>}
   </>
 }
 
-type Editor = {mode:'manual'|'api'; account?:Account}
+type ImportProps={props:GlobalProps;close:()=>void; villageOnly?:boolean; expectedTag?:string; onImported?:()=>void}
+function ImportDialog({props,close,villageOnly,expectedTag,onImported}:ImportProps){
+  const {state,data,save,toast}=props
+  const [json,setJson]=useState('')
+  const [preview,setPreview]=useState<ReturnType<typeof readImport>>()
+  const [error,setError]=useState('')
+  const [name,setName]=useState('')
+  const [timers,setTimers]=useState(false)
+  const [reading,setReading]=useState(false)
+  const field=useRef<HTMLTextAreaElement>(null)
+
+  function inspect(value:string) {
+    setError('')
+    try {
+      if(value.length>MAX_BACKUP_SIZE)throw new Error('Der Import darf höchstens 25 MB groß sein.')
+      if(!value.trimStart().startsWith('{'))throw new Error('Kopiere den gesamten JSON-Export aus dem Spiel. Schlüssel und Dorf-Token gehören nicht in dieses Feld.')
+      const result=readImport(JSON.parse(value),state,data)
+      if(villageOnly&&result.type!=='village')throw new Error('Bitte verwende hier den Dorfexport aus dem Spiel.')
+      if(result.type==='village'){
+        if(expectedTag&&result.account.tag!==tagOf(expectedTag))throw new Error('Der Export gehört zu einem anderen Dorf. Prüfe den Spielertag oder öffne „Importieren“ in der Accountübersicht.')
+        setName(result.account.name===result.account.tag?'':result.account.name)
+        setTimers(result.timers.length>0&&!result.overwrite)
+      }
+      setPreview(result)
+      setJson(value)
+    } catch (e) {setError(errorText(e))}
+  }
+  async function paste(){
+    setReading(true)
+    setError('')
+    try{inspect(await navigator.clipboard.readText())}
+    catch{
+      setError('Tippe lange ins Textfeld und wähle „Einfügen“.')
+      field.current?.focus()
+    }finally{setReading(false)}
+  }
+  function apply(){
+    if(!preview)return
+    try {
+      // Re-read against current state if a background sync completed during preview.
+      const current=readImport(JSON.parse(json),state,data,{name,timers})
+      if(current.type!==preview.type||
+        (current.type!=='backup'&&preview.type!=='backup'&&
+          (current.overwrite!==preview.overwrite||(current.overwrite&&current.account.id!==preview.account.id)))){
+        return setError('Account geändert. Bitte Import erneut prüfen.')
+      }
+      save(current.patch)
+      close()
+      onImported?.()
+      toast('Daten importiert.')
+    }catch(e){setError(errorText(e))}
+  }
+  return <Modal title={villageOnly?'Dorf aus dem Spiel':'Daten importieren'} onClose={close}>
+    <div className="stack">
+      {!preview?<><div className="export-help">
+        <h3>In Clash of Clans</h3>
+        <ol>
+          <li>Öffne <b>Einstellungen → Weitere Einstellungen</b>.</li>
+          <li>Wähle <b>Datenexport</b> und kopiere die Dorfdaten im JSON-Format.</li>
+          <li>Wechsle zurück zu ClashHub und füge sie hier ein.</li>
+        </ol>
+        <p className="small muted">Nur in diesem Browser · Ohne API-Schlüssel{expectedTag?' · '+expectedTag:''}</p>
+      </div>
+      <button className="btn primary" disabled={reading} onClick={paste}><ClipboardPaste size={17}/> Aus Zwischenablage einfügen</button>
+      <label className="field">Oder JSON einfügen
+        <textarea rows={3} ref={field} value={json} spellCheck={false} autoComplete="off" disabled={reading}
+          onChange={e=>{setJson(e.target.value);setError('')}} maxLength={MAX_BACKUP_SIZE} placeholder={'{ "tag": "#…", … }'}/>
+      </label>
+      <label className="field">JSON-Datei auswählen
+        <input type="file" accept=".json,application/json" disabled={reading} onChange={async event=>{
+          const file=event.target.files?.[0]
+          event.target.value=''
+          if(!file)return
+          if(file.size>MAX_BACKUP_SIZE)return setError('Bitte wähle eine Datei bis 25 MB.')
+          setReading(true)
+          try{inspect(await file.text())}
+          catch{setError('Die Datei ließ sich nicht öffnen.')}
+          finally{setReading(false)}
+        }}/>
+      </label>
+      {!villageOnly&&<p className="small muted">Auch für ClashHub-Backups und Spielerprofile der CoC-API.</p>}
+      {error&&<p className="account-error" role="alert">{error}</p>}
+      <button className="btn" disabled={reading||!json.trim()} onClick={()=>inspect(json)}>Import prüfen</button>
+      </>:<>
+        {preview.type==='backup'?<>
+          <h3>Backup mit {preview.patch.accounts.length} Accounts</h3>
+          <p className="account-error">Dieses Backup ersetzt alle lokalen Accounts, Verläufe und Baupläne. Gespeicherte API-Schlüssel werden entfernt. Hinterlege sie nach dem Import erneut.</p>
+          <button className="btn" onClick={()=>exportFile(state)}>Vorher lokale Daten sichern</button>
+        </>:<>
+          <div className="row">
+            <Art name={'th-'+preview.account.th} size={64}/>
+            <div><h3>{preview.account.tag}</h3>
+              <span className="small muted">Rathaus {preview.account.th}{preview.account.bh?' · Bauarbeiterhalle '+preview.account.bh:''}</span>
+            </div>
+          </div>
+          {preview.type==='village'?<>
+            <label className="field">Accountname (optional)
+              <input value={name} onChange={e=>setName(e.target.value)} maxLength={64} placeholder={preview.account.tag}/>
+            </label>
+            <div className="export-help small">
+              <strong>{preview.overwrite?'Vorhandenes Dorf aktualisieren':'Neues Dorf anlegen'}</strong>
+              {preview.account.exported&&<p>Export vom {new Date(preview.account.exported).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}</p>}
+              <p>Erkannte Level für beide Dörfer werden übernommen. Trophäen, Clan und Spenden sind im Export nicht enthalten.</p>
+              <p className="muted">Für neue Daten erneut exportieren. Bereits gespeicherte API-Schlüssel bleiben erhalten.</p>
+            </div>
+            {preview.timers.length>0&&<label className="account-toggle">
+              <input type="checkbox" checked={timers} onChange={e=>setTimers(e.target.checked)}/>
+              <span>{preview.timers.length===1?'1 laufendes Upgrade':preview.timers.length+' laufende Upgrades'} übernehmen
+                <span className="small muted">Ersetzt die Planung für diese Objekte. Prüfe die Endzeiten bei aktiven Boosts und die Zuordnung gleicher Gebäude.</span>
+              </span>
+            </label>}
+          </>:<p>{preview.account.name} · {preview.overwrite?'Der Account mit diesem Tag wird aktualisiert.':'Ein neuer Account wird angelegt.'} Deine Gebäude, Mauern und Timer bleiben erhalten.</p>}
+        </>}
+        {error&&<p role="alert" className="account-error">{error}</p>}
+        <div className="between">
+          <button className="btn" onClick={()=>{setPreview(undefined);setError('')}}>Zurück</button>
+          <button className="btn primary" onClick={apply}>{preview.type==='backup'?'Alle Daten ersetzen':'Jetzt importieren'}</button>
+        </div>
+      </>}
+    </div>
+  </Modal>
+}
+
+type Editor = {mode:'manual'|'api'|'import'; account?:Account}
 
 function AccountForm({props,editor,close}:{props:GlobalProps;editor:Editor;close:()=>void}){
   const {account:existing}=editor
@@ -119,6 +170,16 @@ function AccountForm({props,editor,close}:{props:GlobalProps;editor:Editor;close
   const [auto,setAuto]=useState(existing?.hasKey?existing.autoSync:true)
   const [visible,setVisible]=useState(false)
   const [entered,setEntered]=useState<KeyInfo>()
+  const [importing,setImporting]=useState(false)
+  const [hidden,setHidden]=useState(false)
+  const [test,setTest]=useState<'ready'|'checking'|'success'|'failed'>('ready')
+  const [testError,setTestError]=useState('')
+  const keyField=useRef<HTMLInputElement>(null)
+  const recovery=useRef<HTMLDivElement>(null)
+  useEffect(()=>{
+    // On a phone the newly inserted actions otherwise sit below the fold.
+    if(error&&hidden)recovery.current?.scrollIntoView({block:'center',behavior:'instant'})
+  },[error,hidden,test])
   const [remove,setRemove]=useState(false)
   const [th,setTh]=useState(existing?.th??Math.min(15,hallMax(data,'home')))
   const [bh,setBh]=useState(existing?.bh??0)
@@ -128,6 +189,19 @@ function AccountForm({props,editor,close}:{props:GlobalProps;editor:Editor;close
   const tagChanged=existing?.hasKey&&tag.trim().toUpperCase().replace(/^#/,'').replaceAll('O','0')!==existing.tag.slice(1)
   const title=existing?(byTag?'API-Schlüssel verwalten':'Account bearbeiten'):'Account hinzufügen'
 
+  async function checkKey(){
+    if(busy||!keyField.current)return
+    setBusy(true)
+    setTest('checking')
+    try{
+      await testSupercellKey(keyField.current.value)
+      setTest('success')
+    }catch(e){
+      setTest('failed')
+      setTestError(errorText(e))
+    }finally{setBusy(false)}
+  }
+  if(editor.mode==='import')return <ImportDialog props={props} villageOnly close={close} expectedTag={existing?.tag}/>
   if(remove&&existing)return <Modal title="API-Schlüssel entfernen?" onClose={()=>setRemove(false)}>
     <div className="stack">
       <p>Der Schlüssel für „{existing.name}“ wird aus diesem Browser gelöscht. Deine Dorfdaten bleiben erhalten. Die automatische Synchronisierung wird ausgeschaltet.</p>
@@ -149,6 +223,8 @@ function AccountForm({props,editor,close}:{props:GlobalProps;editor:Editor;close
       const form=event.currentTarget
       const fields=new FormData(form)
       setError('')
+      setHidden(false)
+      setTest('ready')
       try{
         const cleanTag=existing?.demo?existing.tag:tag.trim()||byTag?tagOf(tag):''
         if(cleanTag&&state.accounts.some(a=>a.id!==existing?.id&&!a.demo&&a.tag===cleanTag)){
@@ -167,7 +243,7 @@ function AccountForm({props,editor,close}:{props:GlobalProps;editor:Editor;close
         }
         if(byTag){
           setBusy(true)
-          const input=form.querySelector<HTMLInputElement>('[data-api-input]')!
+          const input=keyField.current!
           next.autoSync=auto&&!localOnly
           await connect(existing,next,input.value,!localOnly,prefill)
           input.value=''
@@ -185,11 +261,13 @@ function AccountForm({props,editor,close}:{props:GlobalProps;editor:Editor;close
         close()
       }catch(e){
         setError(errorText(e))
+        setHidden(e instanceof HiddenProfileError)
         setBusy(false)
       }
     }}>
       {!existing&&<div className="tabs">
         <button disabled={busy} type="button" className={byTag?'active':''} onClick={()=>{setByTag(true);setError('')}}>Per API</button>
+        <button disabled={busy} type="button" onClick={()=>setImporting(true)}>Aus dem Spiel</button>
         <button disabled={busy} type="button" className={!byTag?'active':''} onClick={()=>{setByTag(false);setError('');setVisible(false);setEntered(undefined)}}>Manuell</button>
       </div>}
       {byTag&&existing&&<div className="row">
@@ -201,7 +279,7 @@ function AccountForm({props,editor,close}:{props:GlobalProps;editor:Editor;close
       </label>}
       {!existing?.demo&&<label className="field">Spielertag{!byTag&&' (optional)'}
         <input placeholder="#2PPYQ8G" readOnly={busy||(byTag&&!!existing?.tag)} value={tag}
-          onChange={e=>setTag(e.target.value)} maxLength={16} required={byTag} spellCheck={false} autoComplete="off"/>
+          onChange={e=>{setTag(e.target.value);setError('')}} maxLength={16} required={byTag} spellCheck={false} autoComplete="off"/>
       </label>}
       {byTag&&<>
         <div className="field">
@@ -210,7 +288,7 @@ function AccountForm({props,editor,close}:{props:GlobalProps;editor:Editor;close
             <a className="purple" href="https://developer.clashofclans.com/" target="_blank" rel="noreferrer">Bei Supercell erstellen <ExternalLink size={13} className="inline"/></a>
           </div>
           <div className="account-key-input">
-            <input id="village-token" data-api-input type={visible?'text':'password'} required maxLength={8192}
+            <input ref={keyField} id="village-token" data-api-input type={visible?'text':'password'} required maxLength={8192}
               aria-describedby="key-help" aria-invalid={!!entered?.problem}
               autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} readOnly={busy}
               placeholder="Entwickler-Schlüssel einfügen" onBlur={()=>setVisible(false)}
@@ -275,20 +353,37 @@ function AccountForm({props,editor,close}:{props:GlobalProps;editor:Editor;close
       </label>}
       {tagChanged&&<p className="account-error">Bei einem Tag-Wechsel wird der bisherige Schlüssel entfernt. Für ein anderes Dorf lege einen neuen Account an.</p>}
       {existing&&(existing.th>th||existing.bh>bh)&&<p className="account-error">Niedrigere Hallenstufen können erfasste Level und laufende Pläne zurücksetzen. Sichere dein Dorf vor dem Wechsel.</p>}
-      {error&&<p className="account-error" role="alert">{error}</p>}
+      {error&&(byTag&&hidden?<div ref={recovery} className="sync-recovery">
+        <p role="alert" className={test==='success'?'confirmed':'account-error'}>{test==='success'
+          ?'Supercell akzeptiert den Schlüssel für die Länderliste. Prüfe, ob du den Spielertag deines Dorfs eingegeben hast. Der Profilabruf ist fehlgeschlagen.'
+          :test==='failed'?testError:error}</p>
+        {test!=='success'&&<>
+          <button type="button" className="btn compact" disabled={busy} onClick={checkKey}>
+            <KeyRound size={15}/>{test==='checking'?'Wird geprüft …':'Schlüssel bei Supercell testen'}
+          </button>
+          <p className="small muted">Prüft den Zugriff auf die Länderliste ohne Spielertag.</p>
+        </>}
+        <button type="button" className="btn compact" disabled={busy} onClick={()=>setImporting(true)}>
+          <ClipboardPaste size={16}/>Dorf aus dem Spiel importieren
+        </button>
+        <p className="small muted">Übernimmt auch Gebäude und Mauern. Der neue Schlüssel wird dabei nicht gespeichert.</p>
+      </div>:<p className="account-error" role="alert">{error}</p>)}
       <div className="between">
         <button className="btn" type="button" disabled={busy} onClick={close}>Abbrechen</button>
-        <button className="btn primary" disabled={busy}>{busy?'Wird gespeichert …':byTag?(localOnly?'Lokal speichern':'Dorf laden & speichern'):existing?'Speichern':'Account anlegen'}</button>
+        <button className="btn primary" disabled={busy}>{busy&&test!=='checking'?'Wird gespeichert …':byTag?(localOnly?'Lokal speichern':'Dorf laden & speichern'):existing?'Speichern':'Account anlegen'}</button>
       </div>
       {byTag&&existing?.hasKey&&<button type="button" disabled={busy} className="btn danger" onClick={()=>setRemove(true)}>
         <Trash2 size={15}/>Schlüssel entfernen
       </button>}
     </form>
+    {importing&&<ImportDialog props={props} villageOnly expectedTag={existing?.tag||(error&&hidden?tag:undefined)}
+      close={()=>setImporting(false)} onImported={close}/>}
   </Modal>
 }
 
 function requestedDialog(account:Account):Editor|undefined{
   const query=new URLSearchParams(location.hash.split('?')[1])
+  if(query.has('import'))return {mode:'import'}
   if(query.has('new'))return {mode:'api'}
   if(query.has('edit'))return {mode:'manual',account}
   if(query.has('api'))return {mode:'api',account:account.demo?undefined:account}
@@ -361,6 +456,8 @@ export default function Accounts(props: GlobalProps) {
             </div>
             {a.hasKey&&<p className="muted small">{a.autoSync?'Automatisch · 30 Min.':'Manuell'} · {a.synced?'Zuletzt '+new Date(a.synced).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}):'Noch kein Abruf'}</p>}
             {a.hasKey&&syncErrors[a.id]&&<p className="account-error small" role="alert">{syncErrors[a.id]}</p>}
+            {a.hasKey&&syncErrors[a.id]&&<button className="account-key-link" onClick={()=>setForm({mode:'import',account:a})}>
+              <ClipboardPaste size={16}/>Dorf aus dem Spiel importieren</button>}
           </div>}
           <div className="between">
             {active ? <button className="btn compact" onClick={() => navigate('dashboard')}>Dashboard <ChevronRight size={16}/></button>
@@ -389,6 +486,7 @@ export default function Accounts(props: GlobalProps) {
       </div>
       <div className="between">
         <p className="small muted">{account.demo ? 'Demo mit Beispieldaten.' :
+          account.exported&&account.exported>(account.synced??0)?'Dorfexport vom '+new Date(account.exported).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}) :
           account.synced ? 'Spielerprofil abgerufen am ' + new Date(account.synced).toLocaleString('de-DE') :
           'Noch kein Spielerprofil importiert.'}</p>
         {!account.demo&&account.hasKey&&<label className="account-toggle">

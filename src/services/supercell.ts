@@ -1,4 +1,7 @@
-const api='https://api.clashofclans.com/v1/players/'
+import {tokenOf} from './credentials'
+
+const api='https://api.clashofclans.com/v1/'
+export class HiddenProfileError extends Error {}
 
 async function request(url:string,token?:string) {
   // OPTIONS deliberately carries no credentials. It can still succeed when
@@ -16,16 +19,16 @@ async function request(url:string,token?:string) {
 }
 
 async function connectionError(url:string,error:unknown){
-  if(globalThis.navigator?.onLine===false)return 'Du bist offline. Verbinde dich mit dem Internet und versuche es erneut.'
+  if(globalThis.navigator?.onLine===false)return new Error('Du bist offline. Verbinde dich mit dem Internet und versuche es erneut.')
   if(error instanceof Error && (error.name==='AbortError'||error.name==='TimeoutError')){
-    return 'Zeitüberschreitung beim Profilabruf. Versuche es in einigen Minuten erneut.'
+    return new Error('Zeitüberschreitung beim Profilabruf. Versuche es in einigen Minuten erneut.')
   }
   const check=await request(url).catch(()=>null)
   if(check?.ok){
-    return 'Supercell ist erreichbar. Der Browser kann die Profilantwort nicht lesen. Das passiert auch bei abgelehnten Schlüsseln. Vergleiche die IP und prüfe den Schlüssel im Entwicklerportal.'
+    return new HiddenProfileError('Supercell ist erreichbar. Der Browser kann die Profilantwort nicht lesen. Ob Supercell den Schlüssel akzeptiert hat, bleibt offen.')
   }
-  if(check?.status===503)return 'Supercell führt Wartungsarbeiten durch. Versuche es später erneut.'
-  return 'Auch der Verbindungstest ohne Schlüssel ist fehlgeschlagen. Prüfe deine Internetverbindung, VPN und Inhaltsblocker für api.clashofclans.com.'
+  if(check?.status===503)return new Error('Supercell führt Wartungsarbeiten durch. Versuche es später erneut.')
+  return new Error('Auch der Verbindungstest ohne Schlüssel ist fehlgeschlagen. Prüfe deine Internetverbindung, VPN und Inhaltsblocker für api.clashofclans.com.')
 }
 
 async function rejection(response:Response) {
@@ -48,11 +51,23 @@ async function rejection(response:Response) {
 }
 
 export async function getPlayerProfile(tag:string,token:string):Promise<unknown>{
-  const url=api+encodeURIComponent(tag)
+  const url=api+'players/'+encodeURIComponent(tag)
   let response:Response
   try {response=await request(url,token)}
-  catch(e){throw new Error(await connectionError(url,e))}
+  catch(e){throw await connectionError(url,e)}
   if(!response.ok)throw new Error(await rejection(response))
   try{return await response.json()}
   catch{throw new Error('Ungültige Antwort von Supercell.')}
+}
+
+// Independent, user-initiated test of a protected resource without a player
+// tag. An OPTIONS response alone does not demonstrate a working credential.
+export async function testSupercellKey(value:string){
+  const token=tokenOf(value)
+  const response=await request(api+'locations?limit=1',token).catch(()=>null)
+  if(response&&!response.ok)throw new Error(await rejection(response))
+  const body=await response?.json().catch(()=>null)
+  if(!Array.isArray(body?.items)||!Number.isInteger(body.items[0]?.id)){
+    throw new Error('Auch der Schlüsseltest liefert keine lesbare Antwort. Eine Ablehnung oder eine Browserblockade bleibt möglich. Du kannst dein Dorf direkt aus dem Spiel importieren.')
+  }
 }
