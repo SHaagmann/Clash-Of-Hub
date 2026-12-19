@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowDownToLine, ArrowUpFromLine, Check, ChevronRight, CirclePlus, Eye, EyeOff, ExternalLink, KeyRound, ShieldCheck, GitCompare, Medal, Pencil, RefreshCw, Shield, Trash2, Trophy, Users } from 'lucide-react'
+import { PublicIp } from '../components/PublicIp'
 import { Art } from '../components/Art'
 import { Modal } from '../components/Modal'
 import { backup, hallMax, MAX_BACKUP_SIZE, newAccount, previousHallLevels, readImport, tagOf } from '../services/accounts'
@@ -208,17 +209,22 @@ function AccountForm({props,editor,close}:{props:GlobalProps;editor:Editor;close
           <div className="account-key-input">
             <input id="village-token" data-api-input type={visible?'text':'password'} required maxLength={8192}
               autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} readOnly={busy}
-              placeholder="API-Schlüssel einfügen" onBlur={()=>setVisible(false)}/>
+              placeholder="Entwickler-Schlüssel einfügen" onBlur={()=>setVisible(false)}/>
             <button type="button" className="icon-btn" aria-label={visible?'Schlüssel ausblenden':'Schlüssel anzeigen'}
               onMouseDown={e=>e.preventDefault()} onClick={()=>setVisible(!visible)}>
               {visible?<EyeOff size={17}/>:<Eye size={17}/>}
             </button>
           </div>
         </div>
+        <PublicIp/>
         <div className="account-key-hint small">
           <ShieldCheck size={18}/><div>
             <b>Nur in diesem Browser gespeichert</b>
-            <p>Der Schlüssel geht beim Abruf direkt an Supercell und bleibt aus Backups heraus. Gib im Entwicklerportal die öffentliche IP deines aktuellen Netzwerks frei.</p>
+            <p>Der Schlüssel geht beim Abruf direkt an Supercell und bleibt aus Backups heraus.</p>
+            <details className="key-explanation">
+              <summary>Warum reicht der Code aus dem Spiel nicht?</summary>
+              <p>Der Spielertoken bestätigt, dass das Dorf dir gehört. Für Profilabfragen braucht ClashHub einen Entwickler-Schlüssel. Du kannst denselben Schlüssel für mehrere Dörfer eintragen.</p>
+            </details>
           </div>
         </div>
         <label className="account-toggle">

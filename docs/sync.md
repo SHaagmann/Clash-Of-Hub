@@ -7,6 +7,16 @@
 3. Mit **Dorf laden & speichern** ruft dein Browser das Profil direkt bei Supercell ab. Erst nach erfolgreichem Abruf werden Dorf und Schlüssel zusammen gespeichert. Mit **Nur speichern, später abrufen** kannst du das Dorf offline anlegen oder einen Schlüssel zunächst ohne Prüfung speichern. Dabei bleibt die Automatik aus.
 4. Wiederhole die Schritte für weitere Spielertags. Einen bereits erfassten Account verbindest du über **API-Schlüssel hinzufügen** an seiner Karte. Du kannst einen eigenen Schlüssel je Dorf eintragen oder denselben gültigen Entwickler-Schlüssel mehrfach verwenden. Die Zuordnung erfolgt immer je Account und Spielertag.
 
+## Welche IP muss ich freigeben?
+
+Wähle beim Hinzufügen eines Dorfs oder unter [Einstellungen → Synchronisierung](https://shaagmann.github.io/Clash-Of-Hub/#settings) die Schaltfläche **IP-Adresse anzeigen**. Kopiere die öffentliche IPv4-Adresse und trage sie beim Erstellen des Schlüssels unter **Allowed IP Addresses** ein. Bei einem Netzwerkwechsel, einem VPN oder einer neuen IP-Zuweisung kann sich die Adresse ändern. Prüfe sie auf dem Gerät und in dem Netzwerk, in dem du ClashHub nutzt.
+
+Nur auf Knopfdruck sendet der Browser eine separate Anfrage an [ipify](https://www.ipify.org/). Der Dienst sieht dabei die öffentliche IP des Anschlusses. Die Anfrage enthält weder Spielertag noch API-Schlüssel. ClashHub zeigt das Ergebnis vorübergehend an und speichert es weder im Dorfprofil noch in Backups. Bei geteilter VPN-Verbindung oder mehreren Internetanschlüssen kann Supercell eine andere Ausgangsadresse sehen.
+
+## Warum reicht der Token aus dem Spiel nicht?
+
+Der im Spiel erzeugte API-Token dient zur Bestätigung des Dorfbesitzes über `POST /players/{playerTag}/verifytoken`. ClashHub braucht diese Bestätigung für die Anzeige des Profils nicht. Den Aufruf `GET /players/{playerTag}` autorisiert Supercell mit einem Entwickler-Schlüssel aus dem [Entwicklerportal](https://developer.clashofclans.com/). Den gleichen Schlüssel kannst du für alle deine Dörfer verwenden, solange deine öffentliche IP freigegeben ist.
+
 ## Synchronisieren
 
 - **Synchronisieren** oben aktualisiert das ausgewählte Dorf. Auf den einzelnen Karten kannst du auch andere Dörfer direkt aktualisieren. Ab zwei verknüpften Dörfern erscheint **Alle synchronisieren**.

@@ -1,3 +1,4 @@
+import { PublicIp } from '../components/PublicIp'
 import { StreamDeck } from '../components/StreamDeck'
 import { useState } from 'react'
 import { Bell, BookOpen, KeyRound, Database, Hammer, RefreshCw, ShieldCheck } from 'lucide-react'
@@ -12,7 +13,8 @@ function SettingsSync({props}:{props:GlobalProps}){
       <h2 className="row"><KeyRound size={20} className="purple"/> Synchronisierung</h2>
       <a className="btn compact" target="_blank" rel="noreferrer" href="https://github.com/SHaagmann/Clash-Of-Hub/blob/main/docs/sync.md"><BookOpen size={15}/> Anleitung</a>
     </div>
-    <p className="small muted">Für jedes Dorf speicherst du einen eigenen Schlüssel in diesem Browser. Beim Abruf sendet ClashHub Spielertag und Schlüssel direkt an Supercell. Gebäude, Mauern und Timer ergänzt du separat.</p>
+    <p className="small muted">Du kannst denselben Entwickler-Schlüssel für mehrere Dörfer verwenden. Beim Abruf sendet ClashHub Spielertag und Schlüssel direkt an Supercell. Gebäude, Mauern und Timer ergänzt du separat.</p>
+    <PublicIp/>
     <div className="between">
       <strong>{account.name}</strong>
       <span className="badge">{account.demo?'Demo':account.hasKey?'Schlüssel gespeichert':'Kein Schlüssel'}</span>

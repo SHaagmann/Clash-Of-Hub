@@ -35,3 +35,5 @@
   .dialog .between:has(>label[for=village-token]){gap:4px}
   .dialog form>.between .btn {padding:8px 11px;font-size:13px}
 }
+.key-explanation {margin-top:7px}
+.key-explanation summary {cursor:pointer;color:var(--purple);font-weight:550}

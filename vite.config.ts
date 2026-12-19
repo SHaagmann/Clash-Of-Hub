@@ -11,7 +11,7 @@ export default defineConfig({
     transformIndexHtml(){
       return [{tag:'meta',injectTo:'head-prepend',attrs:{
         'http-equiv':'Content-Security-Policy',
-        content:"default-src 'self'; connect-src 'self' https://api.clashofclans.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'"
+        content:"default-src 'self'; connect-src 'self' https://api.clashofclans.com https://api.ipify.org; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'"
       }}]
     },
   },VitePWA({

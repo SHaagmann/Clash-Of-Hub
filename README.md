@@ -22,7 +22,9 @@ Deutschsprachiger Fortschritts- und Upgrade-Planer für Clash of Clans. Du kanns
 
 ## API und lokale Nutzung
 
-Jedes Dorf kann einen eigenen API-Schlüssel im Browser verwenden. Ein Klick aktualisiert einzelne oder alle verbundenen Dörfer. Die optionale Automatik synchronisiert bei geöffneter App alle 30 Minuten. Spielertag und Schlüssel gehen beim Abruf direkt an Supercell. Im Entwicklerportal muss die öffentliche IP des verwendeten Netzwerks freigegeben sein.
+Du kannst denselben Entwickler-Schlüssel für mehrere Dörfer verwenden oder je Dorf einen eigenen hinterlegen. Ein Klick aktualisiert einzelne oder alle verbundenen Dörfer. Die optionale Automatik synchronisiert bei geöffneter App alle 30 Minuten. Spielertag und Schlüssel gehen beim Abruf direkt an Supercell.
+
+Mit **IP-Adresse anzeigen** ermittelst du beim Hinzufügen eines Dorfs oder in den [Einstellungen](https://shaagmann.github.io/Clash-Of-Hub/#settings) die öffentliche IPv4 für die Freigabe im Entwicklerportal. Erst auf Klick fragt der Browser dafür ipify ab. Die Anfrage enthält weder Spielertag noch API-Schlüssel.
 
 Die Schlüssel liegen verschlüsselt in einem getrennten IndexedDB-Speicher. Wer Zugriff auf dasselbe Browserprofil oder dieselbe Web-Herkunft hat, kann sie verwenden. Backups enthalten keine API-Schlüssel. Nach einer vollständigen Wiederherstellung musst du die Schlüssel erneut eintragen. Siehe [Einrichtung und Datenschutz](docs/sync.md).
 
