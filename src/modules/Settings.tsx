@@ -14,7 +14,7 @@ function SettingsSync({props}:{props:GlobalProps}){
       <a className="btn compact" target="_blank" rel="noreferrer" href="https://github.com/SHaagmann/Clash-Of-Hub/blob/main/docs/sync.md"><BookOpen size={15}/> Anleitung</a>
     </div>
     <p className="small muted">Du kannst denselben Entwickler-Schlüssel für mehrere Dörfer verwenden. Beim Abruf sendet ClashHub Spielertag und Schlüssel direkt an Supercell. Gebäude, Mauern und Timer ergänzt du separat.</p>
-    <PublicIp/>
+    <PublicIp account={account}/>
     <div className="between">
       <strong>{account.name}</strong>
       <span className="badge">{account.demo?'Demo':account.hasKey?'Schlüssel gespeichert':'Kein Schlüssel'}</span>

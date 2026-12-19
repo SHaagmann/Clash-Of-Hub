@@ -26,6 +26,7 @@
   color:var(--gold);
 }
 .public-ip .ip-failure {color:#ffacac}
+.public-ip .ip-success {color:var(--green)}
 @media (max-width:380px) {
   .public-ip {padding:10px}
   .public-ip .btn {padding:6px 8px;font-size:12px}

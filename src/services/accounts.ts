@@ -1,5 +1,6 @@
 import type { Account, Item, State, Village } from '../types'
 import { tokenOf } from './credentials'
+import { getPlayerProfile } from './supercell'
 import { entries, keyFor } from '../utils/game'
 
 export function newAccount(name: string, th: number, tag = ''): Account {
@@ -101,29 +102,7 @@ export async function fetchPlayer(a: Account, data: Item[], value: string): Prom
   if (a.demo) throw new Error('Für die Demo ist keine Synchronisierung verfügbar.')
   const tag = tagOf(a.tag)
   const token = tokenOf(value)
-  let response: Response
-  try {
-    response = await fetch('https://api.clashofclans.com/v1/players/' + encodeURIComponent(tag), {
-      method: 'GET', mode: 'cors', headers: { Authorization: 'Bearer ' + token },
-      cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
-      signal: AbortSignal.timeout(15000),
-    })
-  } catch {
-    // Some API failures omit the CORS header. Browsers hide the status then.
-    throw new Error('Supercell nicht erreichbar oder Zugriff vom Browser blockiert. Prüfe Verbindung, API-Schlüssel und die freigegebene öffentliche IP-Adresse.')
-  }
-  if (!response.ok) {
-    const errors: Record<number, string> = {
-      400: 'Supercell hat die Anfrage abgelehnt. Prüfe den Spielertag.',
-      401: 'Ungültiger API-Schlüssel. Bitte ersetze ihn für dieses Dorf.',
-      403: 'Zugriff gesperrt. Prüfe den API-Schlüssel und die öffentliche IP-Adresse im Supercell-Entwicklerportal.',
-      404: 'Spieler nicht gefunden. Bitte prüfe den Tag.',
-      429: 'Zu viele Anfragen. Bitte versuche es später erneut.',
-      503: 'Supercell führt Wartungsarbeiten durch. Versuche es später erneut.',
-    }
-    throw new Error(errors[response.status] || 'Supercell meldet einen Fehler (' + response.status + ').')
-  }
-  const profile:unknown = await response.json().catch(() => { throw new Error('Ungültige Antwort von Supercell.') })
+  const profile = await getPlayerProfile(tag, token)
   return fromPlayer(profile, a, data)
 }
 

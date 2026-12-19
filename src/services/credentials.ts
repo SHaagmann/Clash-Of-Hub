@@ -1,4 +1,5 @@
 import type {Account} from '../types'
+import {inspectKey,type KeyInfo} from './keyInfo'
 
 // Kept outside the account, session recovery data, backups and React props.
 // A non-exportable key avoids storing the token in cleartext. Code executing
@@ -11,11 +12,23 @@ export interface LocalCredential {
   ciphertext:ArrayBuffer
 }
 
-export function tokenOf(value:string){
+function cleanToken(value:string){
   const token=value.trim().replace(/^Bearer\s+/i,'')
   if(!token || token.length>8192 || !/^[a-zA-Z0-9._~+/-]+=*$/.test(token) || /^Bearer$/i.test(token)){
     throw new Error('Bitte gib einen gültigen API-Schlüssel aus dem Supercell-Entwicklerportal ein.')
   }
+  return token
+}
+
+export function keyInfoFor(value:string):KeyInfo {
+  try {return inspectKey(cleanToken(value))}
+  catch {return {problem:'Bitte gib einen gültigen API-Schlüssel aus dem Supercell-Entwicklerportal ein.'}}
+}
+
+export function tokenOf(value:string){
+  const token=cleanToken(value)
+  const {problem}=inspectKey(token)
+  if(problem)throw new Error(problem)
   return token
 }
 

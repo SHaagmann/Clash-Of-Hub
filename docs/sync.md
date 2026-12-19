@@ -2,6 +2,8 @@
 
 ## Ein Dorf direkt verbinden
 
+Du brauchst **nur deinen Spielertag** (z. B. `#2PPYQ8G` unter dem Spielernamen im Spiel) **und einen Entwickler-Schlüssel**. Den kurzen Dorf-Token aus dem Spiel gibst du in ClashHub nirgends ein.
+
 1. Melde dich auf [developer.clashofclans.com](https://developer.clashofclans.com/) an. Erstelle unter **My Account → Create New Key** einen Entwickler-API-Schlüssel für die öffentliche IP-Adresse des Netzwerks, in dem du ClashHub nutzt. Der kurze Spieler-Verifizierungscode aus dem Spiel und der Login-Code der Supercell ID sind dafür ungeeignet.
 2. Öffne [Account hinzufügen](https://shaagmann.github.io/Clash-Of-Hub/#accounts?new=1) und wähle **Per API**. Trage deinen Spielertag mit Raute und den Schlüssel ein. Das Eingabefeld akzeptiert auch das Präfix `Bearer`.
 3. Mit **Dorf laden & speichern** ruft dein Browser das Profil direkt bei Supercell ab. Erst nach erfolgreichem Abruf werden Dorf und Schlüssel zusammen gespeichert. Mit **Nur speichern, später abrufen** kannst du das Dorf offline anlegen oder einen Schlüssel zunächst ohne Prüfung speichern. Dabei bleibt die Automatik aus.
@@ -12,6 +14,8 @@
 Wähle beim Hinzufügen eines Dorfs oder unter [Einstellungen → Synchronisierung](https://shaagmann.github.io/Clash-Of-Hub/#settings) die Schaltfläche **IP-Adresse anzeigen**. Kopiere die öffentliche IPv4-Adresse und trage sie beim Erstellen des Schlüssels unter **Allowed IP Addresses** ein. Bei einem Netzwerkwechsel, einem VPN oder einer neuen IP-Zuweisung kann sich die Adresse ändern. Prüfe sie auf dem Gerät und in dem Netzwerk, in dem du ClashHub nutzt.
 
 Nur auf Knopfdruck sendet der Browser eine separate Anfrage an [ipify](https://www.ipify.org/). Der Dienst sieht dabei die öffentliche IP des Anschlusses. Die Anfrage enthält weder Spielertag noch API-Schlüssel. ClashHub zeigt das Ergebnis vorübergehend an und speichert es weder im Dorfprofil noch in Backups. Bei geteilter VPN-Verbindung oder mehreren Internetanschlüssen kann Supercell eine andere Ausgangsadresse sehen.
+
+Wenn du einen Schlüssel eingegeben oder für das ausgewählte Dorf gespeichert hast, vergleicht ClashHub die angezeigte IP lokal mit den darin enthaltenen IPv4-Freigaben. Der Vergleich berücksichtigt auch Adressbereiche. Ist die Freigabe nicht lesbar, kannst du die IP im Entwicklerportal selbst vergleichen. Eine passende Adresse allein bestätigt weder die Echtheit des Schlüssels noch seine Gültigkeit.
 
 ## Warum reicht der Token aus dem Spiel nicht?
 
@@ -34,7 +38,10 @@ ClashHub speichert Dorfprofile, Planungen und Verlauf im lokalen Browserprofil. 
 
 ## Wenn der Abruf scheitert
 
-Prüfe Spielertag, Schlüssel und IP-Freigabe. Ein Wechsel zwischen WLAN, Mobilfunk und VPN kann die öffentliche IP ändern. Einige API-Fehler enthalten keine CORS-Freigabe. In diesem Fall zeigt der Browser lediglich einen Netzwerkfehler an. ClashHub behält die bisherigen Dorfdaten bei. Bei zu vielen Anfragen oder Wartungsarbeiten kannst du es später erneut versuchen.
+1. Überprüfe, dass du den vollständigen Schlüssel aus **My Account** im Entwicklerportal für **Clash of Clans** kopiert hast. Kurze Codes aus dem Spiel erkennt ClashHub bereits vor dem Abruf.
+2. Klicke im Formular auf **IP-Adresse anzeigen**. Bei einer Abweichung wechsle ins freigegebene Netz oder erstelle mit der angezeigten IP einen neuen Schlüssel.
+3. Lautet die Meldung **„Supercell ist erreichbar“**, war ein separater Verbindungstest (`OPTIONS` am selben Profilendpunkt ohne API-Schlüssel) erfolgreich. Der Browser hat die Profilantwort verborgen. Das kann etwa passieren, wenn Supercell den Zugriff verweigert und die Antwort keine CORS-Freigabe enthält. Prüfe, ob der Schlüssel noch im Portal vorhanden ist, und kopiere ihn vollständig neu. Ist auch der Verbindungstest fehlgeschlagen, prüfe Internetzugang, VPN und Inhaltsblocker.
+4. Bei anhaltenden Problemen kannst du über **Accounts → Importieren** einen Dorfexport übernehmen. Ein fehlgeschlagener Abruf verändert weder bisherige Dorfdaten noch einen bereits gespeicherten Schlüssel. Gib Schlüssel und Dorf-Token nie in Support-Nachrichten weiter.
 
 ## Manuell und per JSON
 

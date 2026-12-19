@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { ArrowDownToLine, ArrowUpFromLine, Check, ChevronRight, CirclePlus, Eye, EyeOff, ExternalLink, KeyRound, ShieldCheck, GitCompare, Medal, Pencil, RefreshCw, Shield, Trash2, Trophy, Users } from 'lucide-react'
 import { PublicIp } from '../components/PublicIp'
+import { keyInfoFor } from '../services/credentials'
+import type { KeyInfo } from '../services/keyInfo'
 import { Art } from '../components/Art'
 import { Modal } from '../components/Modal'
 import { backup, hallMax, MAX_BACKUP_SIZE, newAccount, previousHallLevels, readImport, tagOf } from '../services/accounts'
@@ -116,6 +118,7 @@ function AccountForm({props,editor,close}:{props:GlobalProps;editor:Editor;close
   const [localOnly,setLocalOnly]=useState(false)
   const [auto,setAuto]=useState(existing?.hasKey?existing.autoSync:true)
   const [visible,setVisible]=useState(false)
+  const [entered,setEntered]=useState<KeyInfo>()
   const [remove,setRemove]=useState(false)
   const [th,setTh]=useState(existing?.th??Math.min(15,hallMax(data,'home')))
   const [bh,setBh]=useState(existing?.bh??0)
@@ -187,7 +190,7 @@ function AccountForm({props,editor,close}:{props:GlobalProps;editor:Editor;close
     }}>
       {!existing&&<div className="tabs">
         <button disabled={busy} type="button" className={byTag?'active':''} onClick={()=>{setByTag(true);setError('')}}>Per API</button>
-        <button disabled={busy} type="button" className={!byTag?'active':''} onClick={()=>{setByTag(false);setError('');setVisible(false)}}>Manuell</button>
+        <button disabled={busy} type="button" className={!byTag?'active':''} onClick={()=>{setByTag(false);setError('');setVisible(false);setEntered(undefined)}}>Manuell</button>
       </div>}
       {byTag&&existing&&<div className="row">
         <Art name={'th-'+existing.th} size={48}/>
@@ -208,22 +211,31 @@ function AccountForm({props,editor,close}:{props:GlobalProps;editor:Editor;close
           </div>
           <div className="account-key-input">
             <input id="village-token" data-api-input type={visible?'text':'password'} required maxLength={8192}
+              aria-describedby="key-help" aria-invalid={!!entered?.problem}
               autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} readOnly={busy}
-              placeholder="Entwickler-Schlüssel einfügen" onBlur={()=>setVisible(false)}/>
+              placeholder="Entwickler-Schlüssel einfügen" onBlur={()=>setVisible(false)}
+              onChange={event=>{
+                const value=event.currentTarget.value
+                setEntered(value.trim()?keyInfoFor(value):undefined)
+                setError('')
+              }}/>
             <button type="button" className="icon-btn" aria-label={visible?'Schlüssel ausblenden':'Schlüssel anzeigen'}
               onMouseDown={e=>e.preventDefault()} onClick={()=>setVisible(!visible)}>
               {visible?<EyeOff size={17}/>:<Eye size={17}/>}
             </button>
           </div>
+          <p id="key-help" className={entered?.problem?'account-error':'muted'}>
+            {entered?.problem??'Verwende den langen Schlüssel aus „My Account“. Den Dorf-Token aus dem Spiel brauchst du hier nicht.'}
+          </p>
         </div>
-        <PublicIp/>
+        <PublicIp account={existing} entered={entered}/>
         <div className="account-key-hint small">
           <ShieldCheck size={18}/><div>
             <b>Nur in diesem Browser gespeichert</b>
             <p>Der Schlüssel geht beim Abruf direkt an Supercell und bleibt aus Backups heraus.</p>
             <details className="key-explanation">
               <summary>Warum reicht der Code aus dem Spiel nicht?</summary>
-              <p>Der Spielertoken bestätigt, dass das Dorf dir gehört. Für Profilabfragen braucht ClashHub einen Entwickler-Schlüssel. Du kannst denselben Schlüssel für mehrere Dörfer eintragen.</p>
+              <p>Der Spielertoken bestätigt, dass das Dorf dir gehört. ClashHub liest das Spielerprofil anhand deines Spielertags. Du kannst denselben Entwickler-Schlüssel für mehrere Dörfer eintragen.</p>
             </details>
           </div>
         </div>

@@ -111,7 +111,7 @@ test('direct API fetch only uses the Supercell endpoint and a bearer header', as
 test('no secrets or untrusted text are disclosed by API errors', async t => {
   const account = newAccount('A',15,player.tag)
   const stub = t.mock.method(globalThis,'fetch',async()=>new Response('private response body',{status:403}))
-  await assert.rejects(fetchPlayer(account,data,'secret'),{message:/^Zugriff gesperrt.*IP-Adresse.*portal[.]$/})
+  await assert.rejects(fetchPlayer(account,data,'abc.def.ghi'),{message:/^Zugriff gesperrt.*IP-Adresse.*portal[.]$/})
   await assert.rejects(fetchPlayer(account,data,''),/API-Schlüssel/)
   await assert.rejects(fetchPlayer({...account,demo:true},data,'secret'),/Demo/)
   await assert.rejects(fetchPlayer({...account,tag:'../wrong'},data,'secret'),/Spielertag/)

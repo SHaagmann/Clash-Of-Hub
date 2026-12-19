@@ -1,14 +1,34 @@
-import {useRef, useState} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import {Check, Copy, Globe, RefreshCw, X} from 'lucide-react'
 import {fetchPublicIp} from '../services/publicIp'
+import {compareIp, type KeyInfo} from '../services/keyInfo'
+import {keyInfoFor} from '../services/credentials'
+import {readToken} from '../services/database'
+import type {Account} from '../types'
 import './publicIp.css'
 
-export function PublicIp(){
+export function PublicIp({account,entered}:{account?:Account;entered?:KeyInfo}){
   const [ip,setIp]=useState('')
   const [busy,setBusy]=useState(false)
   const [failed,setFailed]=useState(false)
   const [copy,setCopy]=useState<'ready'|'copied'|'manual'>('ready')
   const field=useRef<HTMLInputElement>(null)
+  const [stored,setStored]=useState<KeyInfo>()
+  const info=entered??stored
+  const result=compareIp(ip,info?.networks)
+  const canCompare=entered||account?.hasKey
+
+  useEffect(()=>{
+    setStored(undefined)
+    if(!ip||entered||!account?.hasKey||account.demo)return
+    let active=true
+    readToken(account).then(token=>{
+      if(active)setStored(keyInfoFor(token))
+    }).catch(()=>{
+      if(active)setStored({problem:'Gespeicherter Schlüssel nicht lesbar. Bitte gib ihn erneut ein.'})
+    })
+    return ()=>{active=false}
+  },[ip,entered,account])
 
   async function lookup(){
     setBusy(true)
@@ -49,8 +69,12 @@ export function PublicIp(){
         </button>
       </div>
       {copy==='manual'&&<p className="gold">Bitte kopiere die markierte Adresse manuell.</p>}
-      <p>Trage diese IPv4 im <a className="purple underline" href="https://developer.clashofclans.com/" target="_blank" rel="noreferrer">Supercell-Entwicklerportal</a> unter „Allowed IP Addresses“ ein. Prüfe sie nach einem Netzwerk- oder VPN-Wechsel erneut.</p>
+      {info?.problem?(entered?null:<p className="ip-failure">{info.problem}</p>)
+      :result==='match'?<p className="ip-success">Die IP passt zur Freigabe im {entered?'eingegebenen':'gespeicherten'} Schlüssel. Ob der Schlüssel aktiv ist, prüft Supercell beim Profilabruf.</p>
+      :result==='mismatch'?<p className="ip-failure">Diese IP ist im {entered?'eingegebenen':'gespeicherten'} Schlüssel nicht freigegeben. Wechsle ins freigegebene Netz oder erstelle mit dieser IP einen neuen Schlüssel.</p>
+      :info?<p>Keine auslesbare IPv4-Freigabe im Schlüssel. Vergleiche die Adresse im Entwicklerportal.</p>:null}
+      <p>{result==='match'?'Schlüssel verwalten im ':'Trage diese IPv4 im '}<a className="purple underline" href="https://developer.clashofclans.com/" target="_blank" rel="noreferrer">Supercell-Entwicklerportal</a>{result==='match'?'.':' unter „Allowed IP Addresses“ ein.'} Nach einem Netzwerk- oder VPN-Wechsel kann sich die IP ändern.</p>
     </>:failed?<p className="ip-failure" role="alert">IPv4 nicht verfügbar. Prüfe deine Verbindung oder ob dein Browser ipify blockiert.</p>
-      :<p>Auf Klick ermittelt ipify deine öffentliche IPv4. Spielertag und Schlüssel werden dabei nicht übertragen.</p>}
+      :<p>Auf Klick ermittelt ipify deine öffentliche IPv4. {canCompare?'ClashHub vergleicht sie lokal mit der Freigabe im Schlüssel. ':''}Spielertag und Schlüssel werden dabei nicht übertragen.</p>}
   </div>
 }
