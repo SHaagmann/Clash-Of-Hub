@@ -4,9 +4,10 @@ import type {GlobalProps,Route,State,Item,Account} from './types'
 import {VillageSwitch} from './components/VillageSwitch'
 import {Art} from './components/Art'
 import {Modal} from './components/Modal'
-import {checkNotifications,store} from './services/database'
+import {checkNotifications,store,readToken} from './services/database'
 import {mergeState} from './services/state'
-import {fetchPlayer} from './services/accounts'
+import {sealCredential,type LocalCredential} from './services/credentials'
+import {fetchPlayer,previousHallLevels} from './services/accounts'
 import {plan} from './services/planner'
 import {duration} from './utils/game'
 import Dashboard from './modules/Dashboard'
@@ -86,7 +87,7 @@ function Header({props,route,toggle}:{props:GlobalProps;route:Route;toggle:()=>v
       <div className="header-controls" ref={bar}>
         {route!=='dashboard'&&<VillageSwitch {...props}/>}
         <button className="btn sync-btn" aria-label="Synchronisieren" disabled={syncing} onClick={()=>{
-          if(a.demo||!state.proxy||!a.tag)setMenu(menu==='sync'?null:'sync')
+          if(a.demo||!a.hasKey||!a.tag)setMenu(menu==='sync'?null:'sync')
           else void sync(a)
         }}><RefreshCw size={16} className={syncing?'animate-spin':''}/><span>Synchronisieren</span></button>
         <button className="bell" aria-label="Mitteilungen" aria-expanded={menu==='bell'}
@@ -116,8 +117,8 @@ function Header({props,route,toggle}:{props:GlobalProps;route:Route;toggle:()=>v
             <a className="pop-row gold" href="#settings">Mitteilungen einstellen <ArrowRight size={16}/></a>
           </>:<div className="stack">
             <h3>Spielerdaten abrufen</h3>
-            <p className="small muted">{a.demo?'Du siehst Beispieldaten. Lege einen eigenen Account an oder importiere dein Dorf als JSON.':!a.tag?'Ergänze deinen Spielertag, um die Daten mit der CoC-API abzugleichen.':'Verbinde einen API-Proxy in den Einstellungen, um mit deinem Spielertag zu synchronisieren.'}</p>
-            <a className="btn primary" href={a.demo?'#accounts':!a.tag?'#accounts?edit=1':'#settings'}>{a.demo?'Zu den Accounts':!a.tag?'Spielertag ergänzen':'Proxy einrichten'}</a>
+            <p className="small muted">{a.demo?'Verknüpfe dein eigenes Dorf über Spielertag und API-Schlüssel.':'Hinterlege einen API-Schlüssel für dieses Dorf, um dein Profil direkt bei Supercell abzurufen.'}</p>
+            <a className="btn primary" href={a.demo?'#accounts?new=1':'#accounts?api=1'}>{a.demo?'Dorf hinzufügen':'API-Schlüssel hinterlegen'}</a>
           </div>}
         </div>}
       </div>
@@ -141,36 +142,84 @@ export function App({initial,data}:{initial:State;data:Item[]}){
   const [open,setOpen]=useState(false)
   const [syncing,setSyncing]=useState(false)
   const pending=useRef(new Set<string>())
-  const save=useCallback((patch:Partial<State>)=>{
-    const value=mergeState(ref.current,patch,data)
+  const [syncErrors,setSyncErrors]=useState<Record<string,string>>({})
+  const report=useCallback((id:string,message='')=>{
+    setSyncErrors(errors=>({...errors,[id]:message}))
+  },[])
+  const commit=useCallback(async(patch:Partial<State>,credential?:LocalCredential)=>{
+    const before=ref.current
+    const value=mergeState(before,patch,data)
     ref.current=value
     setState(value)
     setPendingWrites(n=>n+1)
-    void store(value).catch(err=>setIssue(err.message?.includes('Tab')?err.message:'Lokales Speichern fehlgeschlagen. Bitte sichere deine Daten als Backup.')).finally(()=>setPendingWrites(n=>n-1))
+    try{
+      await store(value,credential)
+    }catch(error){
+      if(ref.current===value){
+        ref.current=before
+        setState(before)
+      }
+      const message=error instanceof Error && error.message.includes('Tab')?error.message:'Lokales Speichern fehlgeschlagen. Prüfe Speicherplatz und Browserberechtigungen.'
+      setIssue(message)
+      throw new Error(message)
+    }finally{
+      setPendingWrites(n=>n-1)
+    }
   },[data])
-  const sync=useCallback(async(a:Account)=>{
-    if(a.demo||pending.current.has(a.id))return
-    const proxy=ref.current.proxy
+  const save=useCallback((patch:Partial<State>)=>{
+    void commit(patch).catch(()=>{/* The persistent warning is shown by commit. */})
+  },[commit])
+  const connect=useCallback(async(previous:Account|undefined, account:Account, token:string, fetchNow:boolean, prefill:boolean)=>{
+    if(!account.tag||account.demo)throw new Error('Ein Spielertag ist erforderlich.')
+    const credential=await sealCredential(account,token)
+    const next={...account,hasKey:true}
+    if(fetchNow)Object.assign(next,await fetchPlayer(next,data,token))
+    if(prefill&&!previous)next.levels={...previousHallLevels(next,data),...next.levels}
+    const accounts=ref.current.accounts
+    if(accounts.some(b=>!b.demo&&b.id!==next.id&&b.tag===next.tag))throw new Error('Dieser Spielertag ist bereits vorhanden.')
+    if(accounts.find(b=>b.id===next.id)!==previous)throw new Error('Dorf wurde zwischenzeitlich geändert. Öffne es erneut.')
+    await commit({
+      accounts:previous?accounts.map(a=>a.id===next.id?next:a):[...accounts,next],
+      active:previous?ref.current.active:next.id,
+    },credential)
+    report(next.id)
+  },[commit,data,report])
+  const sync=useCallback(async(a:Account,quiet=false)=>{
+    if(a.demo||!a.tag||!a.hasKey||pending.current.has(a.id)||!ref.current.accounts.includes(a))return false
     pending.current.add(a.id)
     setSyncing(true)
+    report(a.id)
     try{
-      const patch=await fetchPlayer(a,data,proxy)
-      if(proxy!==ref.current.proxy||ref.current.accounts.find(b=>b.id===a.id)!==a){
-        toast('Daten zwischenzeitlich geändert. Bitte erneut synchronisieren.')
-        return
+      const token=await readToken(a)
+      if(!ref.current.accounts.includes(a))return false
+      const patch=await fetchPlayer(a,data,token)
+      if(!ref.current.accounts.includes(a)){
+        if(!quiet)toast('Dorf wurde geändert. Bitte erneut synchronisieren.')
+        return false
       }
-      save({accounts:ref.current.accounts.map(b=>b.id===a.id?{...a,...patch}:b)})
-      toast(a.name+' synchronisiert')
-    }catch(error){toast(error instanceof Error?error.message:'Synchronisierung fehlgeschlagen.')}
-    finally{pending.current.delete(a.id);setSyncing(!!pending.current.size)}
-  },[save,toast,data])
+      await commit({accounts:ref.current.accounts.map(b=>b.id===a.id?{...a,...patch}:b)})
+      if(!quiet)toast((patch.name??a.name)+' synchronisiert')
+      return true
+    }catch(error){
+      const message=error instanceof Error?error.message:'Synchronisierung fehlgeschlagen.'
+      report(a.id,message)
+      if(!quiet)toast(a.name+' · '+message)
+      return false
+    }finally{pending.current.delete(a.id);setSyncing(!!pending.current.size)}
+  },[commit,toast,data,report])
+  const syncAll=useCallback(async()=>{
+    const targets=ref.current.accounts.filter(a=>a.hasKey&&!a.demo&&a.tag)
+    const results=await Promise.all(targets.map(a=>sync(a,true)))
+    const count=results.filter(Boolean).length
+    toast(count+' von '+targets.length+' Dörfern synchronisiert.'+(count<targets.length?' Prüfe die Hinweise bei deinen Dörfern.':''))
+  },[sync,toast])
   useEffect(()=>{
     const check=()=>void checkNotifications(ref.current,data).catch(()=>toast('Mitteilung konnte nicht angezeigt werden.'))
     const lastAttempt=new Map<string,number>()
     function periodic(){
-      if(!ref.current.proxy||!navigator.onLine)return
+      if(!navigator.onLine)return
       for(const a of ref.current.accounts){
-        if(!a.autoSync||!a.tag||a.demo)continue
+        if(!a.autoSync||!a.hasKey||!a.tag||a.demo)continue
         if(Date.now()-Math.max(a.synced??0,lastAttempt.get(a.id)??0)<1800000)continue
         lastAttempt.set(a.id,Date.now())
         void sync(a)
@@ -178,9 +227,15 @@ export function App({initial,data}:{initial:State;data:Item[]}){
     }
     check()
     periodic()
+    window.addEventListener('online',periodic)
+    window.addEventListener('focus',periodic)
     const auto=window.setInterval(periodic,60000)
     const notices=window.setInterval(check,15000)
-    return ()=>{clearInterval(auto);clearInterval(notices)}
+    return ()=>{
+      clearInterval(auto);clearInterval(notices)
+      window.removeEventListener('online',periodic)
+      window.removeEventListener('focus',periodic)
+    }
   },[sync,data,toast])
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{if(e.key==='Escape')setOpen(false)}
@@ -194,7 +249,7 @@ export function App({initial,data}:{initial:State;data:Item[]}){
   },[route,state.active,state.village])
   const account=state.accounts.find(a=>a.id===state.active)!
   const update=(patch:Partial<Account>)=>save({accounts:ref.current.accounts.map(a=>a.id===account.id?{...a,...patch}:a)})
-  const props:GlobalProps={state,save,sync,syncing,account,data,village:state.village,update,toast,navigate}
+  const props:GlobalProps={state,save,sync,syncing,syncAll,syncErrors,connect,account,data,village:state.village,update,toast,navigate}
   const {Page}=routes[route]
   return <>
     {open&&<button aria-label="Menü schließen" className="scrim" onClick={()=>setOpen(false)}/>}
@@ -219,7 +274,7 @@ export function App({initial,data}:{initial:State;data:Item[]}){
       <main className="frame">
         {issue&&<div className="panel row" role="alert">{issue}<a href="#accounts" className="btn">Zu den Backups</a></div>}
         <Suspense fallback={<div className="empty">Wird geladen …</div>}>
-          <Page key={account.id+state.village} {...props}/>
+          <Page key={route==='accounts'?'accounts':account.id+state.village} {...props}/>
         </Suspense>
         <footer><span>ClashHub · Inoffizielles Fanprojekt</span><a href="#settings">Quellen und Hinweise</a></footer>
       </main>

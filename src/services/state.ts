@@ -102,5 +102,5 @@ export function demo(data:Item[],now=Date.now()):State {
     }
   }
   a.history=[...history,...a.history]
-  return {accounts:[a],active:a.id,village:'home',proxy:'',notify:false}
+  return {accounts:[a],active:a.id,village:'home',notify:false}
 }

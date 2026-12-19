@@ -22,3 +22,16 @@
 @media (max-width: 380px) {
   .account-fields { grid-template-columns: 1fr; }
 }
+.account-key-input {position:relative;display:flex;align-items:center}
+.account-key-input input {width:100%;padding-right:44px!important}
+.account-key-input button {position:absolute;right:4px;background:none;border:0}
+.account-key-hint {display:flex;align-items:flex-start;gap:10px;padding:13px;border-radius:12px;background:#a579ff0e;border:1px solid #a579ff35}
+.account-key-hint svg {color:var(--purple)}
+.account-key-hint p {margin-top:4px;color:var(--muted)}
+.account-connection {border-top:1px solid var(--border);padding-top:13px}
+.account-connection p {margin-top:6px}
+.account-key-link {display:flex;align-items:center;gap:8px;color:var(--purple);font-size:13px;font-weight:600;min-height:32px}
+@media (max-width:380px) {
+  .dialog .between:has(>label[for=village-token]){gap:4px}
+  .dialog form>.between .btn {padding:8px 11px;font-size:13px}
+}

@@ -1,50 +1,33 @@
-# Eigene Spieldaten in ClashHub
+# Dörfer und API-Schlüssel im Browser
 
-## Ohne Schlüssel
+## Ein Dorf direkt verbinden
 
-Unter **Accounts → Account hinzufügen** legst du ein Dorf manuell an. Optional füllt ClashHub die Level der vorherigen Hallenstufen aus. Im Tracker kannst du jede Stufe korrigieren.
+1. Melde dich auf [developer.clashofclans.com](https://developer.clashofclans.com/) an. Erstelle unter **My Account → Create New Key** einen Entwickler-API-Schlüssel für die öffentliche IP-Adresse des Netzwerks, in dem du ClashHub nutzt. Der kurze Spieler-Verifizierungscode aus dem Spiel und der Login-Code der Supercell ID sind dafür ungeeignet.
+2. Öffne [Account hinzufügen](https://shaagmann.github.io/Clash-Of-Hub/#accounts?new=1) und wähle **Per API**. Trage deinen Spielertag mit Raute und den Schlüssel ein. Das Eingabefeld akzeptiert auch das Präfix `Bearer`.
+3. Mit **Dorf laden & speichern** ruft dein Browser das Profil direkt bei Supercell ab. Erst nach erfolgreichem Abruf werden Dorf und Schlüssel zusammen gespeichert. Mit **Nur speichern, später abrufen** kannst du das Dorf offline anlegen oder einen Schlüssel zunächst ohne Prüfung speichern. Dabei bleibt die Automatik aus.
+4. Wiederhole die Schritte für weitere Spielertags. Einen bereits erfassten Account verbindest du über **API-Schlüssel hinzufügen** an seiner Karte. Du kannst einen eigenen Schlüssel je Dorf eintragen oder denselben gültigen Entwickler-Schlüssel mehrfach verwenden. Die Zuordnung erfolgt immer je Account und Spielertag.
 
-Wenn das Spiel in den erweiterten Einstellungen einen Dorfexport anbietet, kopiere dessen JSON. Wähle **Accounts → Importieren**, füge den Inhalt ein, prüfe die Vorschau und bestätige. Gebäude, Mauern, Truppen, Helden und weitere bekannte Objekte werden über die Spiel-IDs erkannt. Bei gleichem Tag aktualisiert ClashHub das vorhandene Dorf. Unbekannte Objekte werden übersprungen. Laufende Timer erfasst du im Planer. Bei identischen Gebäuden liefert der Export keine feste Nummerierung. Prüfe deshalb die Zuordnung zu deinen Plänen.
+## Synchronisieren
 
-**Backup speichern** sichert sämtliche Accounts, Verläufe und Baupläne in einer JSON-Datei. Ein Backup enthält persönliche Daten. Bewahre es privat auf. Eine Wiederherstellung ersetzt nach Bestätigung alle lokalen Accounts. Die Auto-Synchronisierung bleibt anschließend deaktiviert, bis du sie wieder einschaltest.
+- **Synchronisieren** oben aktualisiert das ausgewählte Dorf. Auf den einzelnen Karten kannst du auch andere Dörfer direkt aktualisieren. Ab zwei verknüpften Dörfern erscheint **Alle synchronisieren**.
+- Die Automatik ist beim direkten Hinzufügen vorausgewählt und lässt sich pro Dorf deaktivieren. Solange die App geöffnet ist, prüft sie etwa alle 30 Minuten, ob ein Abruf fällig ist. Ein erneuter Versuch erfolgt auch beim Öffnen, bei Rückkehr zum Tab und nach einer Offline-Phase, wenn der Abruf fällig ist. Der Browser kann Hintergrund-Tabs pausieren.
+- Die API liefert unter anderem Rathaus, Bauarbeiterhalle, Trophäen, Clan, Spenden, Erfolge und Einheiten. Nicht übermittelte Gebäude, Mauern und Timer ergänzt du manuell oder per Dorfexport. Bestätigte Level entfernen die entsprechenden Aufträge aus der Warteschlange.
+- Unter **Schlüssel verwalten** lässt sich ein Schlüssel ersetzen oder entfernen. Nach einem fehlgeschlagenen Test bleibt der vorherige Schlüssel erhalten. Beim Ändern des Spielertags oder Löschen eines Accounts entfernt ClashHub die bisherige Zuordnung. Einen Schlüssel kannst du außerdem im Entwicklerportal widerrufen.
 
-## Spielerprofil lokal abrufen
+## Datenschutz und Sicherungen
 
-Die [offizielle API](https://developer.clashofclans.com/) liefert unter anderem Rathaus, Trophäen, Clan, Spenden, Erfolge und Einheiten. Sie enthält keine Gebäudeliste und keine Bautimer. ClashHub behält die manuellen Angaben bei. Für diesen Weg brauchst du Node.js 22 oder neuer und einen API-Schlüssel für die öffentliche ausgehende IP-Adresse des Rechners. Bei einem IP-Wechsel musst du den Schlüssel im Entwicklerportal aktualisieren.
+GitHub Pages liefert nur die statische App aus. Beim Abruf sendet der Browser den Spielertag im Pfad und den zugeordneten Schlüssel als Authorization-Header über HTTPS an `api.clashofclans.com`. Es gibt keinen zwischengeschalteten Dienst. Die App akzeptiert keine eigene Serveradresse und folgt keinen Weiterleitungen für diese Abfrage. Die Schlüssel gehören weder ins Repository noch in URL-Parameter.
 
-Lege außerhalb des Repositorys eine nur für dich lesbare Datei `clashhub.env` an. Ersetze den Platzhalter durch den API-Schlüssel ohne das Wort Bearer.
+ClashHub speichert Dorfprofile, Planungen und Verlauf im lokalen Browserprofil. Die API-Schlüssel liegen getrennt in IndexedDB. Jeder Eintrag wird mit Web Crypto und AES-GCM verschlüsselt, an Account und Spielertag gebunden und mit einem nicht exportierbaren Schlüssel desselben Browsers entschlüsselt. Damit bleibt der Klartext aus den gespeicherten Tabellen heraus. Die automatische Entschlüsselung ist kein Passwortschutz. Wer dein Browserprofil verwenden kann oder Skriptzugriff auf dieselbe Web-Herkunft hat, kann die Schlüssel verwenden. Auf GitHub Pages teilen sich Projekte unter `https://shaagmann.github.io` diese Herkunft. Nutze ein vertrauenswürdiges Gerät und ein eigenes Browserprofil.
 
-```dotenv
-COC_API_TOKEN=DEIN_SCHLUESSEL
-```
+**Backup speichern** exportiert Dörfer, Verläufe und Baupläne ohne API-Schlüssel. Bewahre die Datei privat auf. Eine vollständige Wiederherstellung ersetzt nach Bestätigung alle lokalen Accounts und entfernt vorhandene Schlüssel. Hinterlege sie anschließend neu. Auch das Löschen der Websitedaten oder ein Wechsel zu einem anderen Browserprofil erfordert eine neue Eingabe.
 
-Starte im Projektordner diesen Befehl mit deinem Tag und den Pfaden deiner Wahl. Die Umleitung überschreibt eine vorhandene Zieldatei.
+## Wenn der Abruf scheitert
 
-```sh
-node --env-file=../clashhub.env scripts/sync-player.mjs '#2PPYQ8G' > ../player.json
-```
+Prüfe Spielertag, Schlüssel und IP-Freigabe. Ein Wechsel zwischen WLAN, Mobilfunk und VPN kann die öffentliche IP ändern. Einige API-Fehler enthalten keine CORS-Freigabe. In diesem Fall zeigt der Browser lediglich einen Netzwerkfehler an. ClashHub behält die bisherigen Dorfdaten bei. Bei zu vielen Anfragen oder Wartungsarbeiten kannst du es später erneut versuchen.
 
-Importiere die erzeugte Datei über **Accounts → Importieren**. Für aktuelle Werte wiederholst du Abruf und Import. Veröffentliche weder die Datei noch den Schlüssel im Repository. Verwende nie eine Umgebungsvariable mit dem Präfix `VITE_` für deinen Schlüssel.
+## Manuell und per JSON
 
-## Optionaler API-Proxy
+Du kannst ein Dorf ohne Schlüssel unter **Account hinzufügen → Manuell** führen. Wenn das Spiel in den erweiterten Einstellungen einen Dorfexport anbietet, kopiere dessen JSON. Wähle **Accounts → Importieren**, füge den Inhalt ein, prüfe die Vorschau und bestätige. Gebäude, Mauern, Truppen, Helden und weitere bekannte Objekte werden über die Spiel-IDs erkannt. Bei gleichem Tag aktualisiert ClashHub das vorhandene Dorf. Unbekannte Objekte werden übersprungen. Laufende Timer erfasst du im Planer. Bei identischen Gebäuden liefert der Export keine feste Nummerierung. Prüfe deshalb die Zuordnung zu deinen Plänen.
 
-Für automatische Aktualisierungen muss ein eigener Rechner mit passender IP erreichbar sein. GitHub Pages hostet ausschließlich die statische App. Für den lokalen Betrieb mit dem Vite-Standardport ergänzt du in der privaten Datei folgende Zeilen. Tags mit Raute müssen in Anführungszeichen stehen.
-
-```dotenv
-COC_ALLOWED_ORIGIN=http://localhost:5173
-COC_ALLOWED_TAGS="#2PPYQ8G,#9YQPG2"
-COC_PROXY_PORT=8787
-```
-
-```sh
-node --env-file=../clashhub.env scripts/proxy.mjs
-```
-
-1. Öffne die lokale Website im Browser unter der angegebenen Herkunft. Für Vite ist das üblicherweise `http://localhost:5173`.
-2. Speichere unter **Einstellungen** die Basis-URL `http://127.0.0.1:8787`. Der Browser kann den lokalen Netzwerkzugriff separat abfragen.
-3. Lege unter **Accounts → Account hinzufügen → Per Spielertag** einen Account an oder trage den Tag für ein vorhandenes Dorf ein.
-4. Über **Einstellungen** kannst du den aktiven Account sofort oder automatisch alle 30 Minuten bei geöffneter App aktualisieren.
-
-Der Proxy bindet nur an die lokale IPv4-Adresse. Für GitHub Pages setze `COC_ALLOWED_ORIGIN=https://shaagmann.github.io` ohne Pfad und ohne abschließenden Schrägstrich. Stelle dem Proxy bei einem entfernten Server einen HTTPS-Reverse-Proxy mit Zugriffsbeschränkung voran, beispielsweise über ein privates Netzwerk. Speichere die zugehörige HTTPS-Basis-URL in der App.
-
-Akzeptiert werden nur Anfragen an `GET /players/%23TAG` für explizit freigegebene Tags. Bei erfolgreichen Abrufen antwortet der Proxy bis zu zwei Minuten aus dem Speicher. CORS schränkt Browser ein, prüft aber keine Identität. Andere Clients können den Origin-Header frei setzen. Andere Seiten unter derselben GitHub-Pages-Herkunft teilen sich diese Browserfreigabe. Halte den Proxy daher privat. Für weitere Accounts oder eine geänderte Herkunft passe die Datei an und starte den Proxy neu.
+Ein einzelnes Profil im offiziellen API-Format kannst du ebenfalls als JSON importieren. Ein solcher Profilimport erhält bereits zugeordnete Schlüssel. Die Browser-App benötigt keine zusätzlichen Skripte und keinen Server.

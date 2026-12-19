@@ -1,15 +1,39 @@
 import Dexie, {type Table} from 'dexie'
-import type {State, Item} from '../types'
+import type {Account, State, Item} from '../types'
 import {demo} from './state'
+import {openCredential, type LocalCredential} from './credentials'
 
 interface Row {state:State; revision:number}
 const db=new Dexie('ClashHub')
 db.version(1).stores({profiles:'',notices:''})
+db.version(2).stores({credentials:'[id+tag]'})
 const profiles:Table<Row,string>=db.table('profiles')
+const credentials:Table<LocalCredential,[string,string]>=db.table('credentials')
 let revision=0
 let pending:State|undefined
 let outstanding=0
 const draftKey='ClashHub:pending'
+
+export async function readToken(account:Account){
+  return openCredential(account,await credentials.get([account.id,account.tag]))
+}
+
+// A deleted account, a changed tag or a restored backup must never silently
+// acquire a credential. Remove unused records in the same commit as the profile.
+async function reconcile(state:State){
+  const existing=new Map((await credentials.toCollection().primaryKeys()).map(key=>[JSON.stringify(key),key]))
+  for(const a of state.accounts){
+    const binding=JSON.stringify([a.id,a.tag])
+    if(!a.demo && a.hasKey && a.tag && existing.has(binding)){
+      existing.delete(binding)
+    }else if(a.hasKey || a.autoSync){
+      a.hasKey=false
+      a.autoSync=false
+    }
+  }
+  if(existing.size)await credentials.bulkDelete([...existing.values()])
+}
+
 
 // Only keep a short-lived recovery copy if a reload races an IndexedDB commit.
 // It belongs to this tab and cannot supersede a newer revision in another tab.
@@ -26,15 +50,17 @@ export async function load(data:Item[]):Promise<State> {
   try{
     draft=JSON.parse(sessionStorage.getItem(draftKey)??'null')
   }catch{ /* IndexedDB is independent of session storage. */ }
-  const row=await db.transaction('rw',profiles,async()=>{
+  const row=await db.transaction('rw',profiles,credentials,async()=>{
     const current=await profiles.get('local')
     if(current){
-      if(draft && current.revision===draft.revision && draft.through>current.revision){
-        const recovered={state:draft.state,revision:current.revision+1}
-        await profiles.put(recovered,'local')
-        return recovered
-      }
-      return current
+      const recover=draft && current.revision===draft.revision && draft.through>current.revision
+      const {accounts,active,village,notify}=recover && draft ? draft.state : current.state
+      // Only carry forward local settings from v1. Retire the shared proxy.
+      const state={accounts,active,village,notify}
+      await reconcile(state)
+      const row={state,revision:current.revision+(recover?1:0)}
+      await profiles.put(row,'local')
+      return row
     }
     const initial={state:demo(data),revision:0}
     await profiles.put(initial,'local')
@@ -45,12 +71,14 @@ export async function load(data:Item[]):Promise<State> {
   return row.state
 }
 
-export function store(state:State) {
+export function store(state:State, credential?:LocalCredential) {
   pending=state
   outstanding++
-  return db.transaction('rw',profiles,async()=>{
+  return db.transaction('rw',profiles,credentials,async()=>{
     const row=await profiles.get('local')
     if(row?.revision!==revision)throw Error('Daten in anderem Tab geändert. Zum Fortfahren bitte neu laden.')
+    if(credential)await credentials.put(credential)
+    await reconcile(state)
     await profiles.put({state,revision:revision+1},'local')
   }).then(()=>{
     revision++

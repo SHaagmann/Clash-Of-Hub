@@ -20,13 +20,13 @@ export interface Snapshot {
 export interface Account {
   id:string; name:string; tag:string; demo?:boolean; th:number; bh:number; trophies:number; builderTrophies:number
   clan:string; donations:number; received:number; achievements:{name:string;stars:number;value:number;target:number}[]
-  synced?:number; autoSync:boolean
+  synced?:number; autoSync:boolean; hasKey?:boolean
   builders:number; baseBuilders:number; pass:number; strategy:Strategy
   levels:Record<string,number>; priorities:Record<string,number>; jobs:Job[]; history:Snapshot[]
 }
 export type Route = 'dashboard'|'progress'|'planner'|'resources'|'statistics'|'accounts'|'settings'
 export interface State {
-  accounts:Account[]; active:string; village:Village; proxy:string; notify:boolean
+  accounts:Account[]; active:string; village:Village; notify:boolean
 }
 export interface Entry {key:string; item:Item; index:number; level:number; max:number}
 export type UpdateAccount = (patch:Partial<Account>)=>void
@@ -36,5 +36,7 @@ export type Props = {
 }
 export type GlobalProps = Props & {
   state:State; save:(patch:Partial<State>)=>void
-  sync:(account:Account)=>Promise<void>; syncing:boolean
+  sync:(account:Account)=>Promise<boolean>; syncing:boolean
+  syncAll:()=>Promise<void>; syncErrors:Record<string,string>
+  connect:(previous:Account|undefined, account:Account, token:string, fetchNow:boolean, prefill:boolean)=>Promise<void>
 }

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { backup, fetchPlayer, fromPlayer, fromVillage, newAccount, previousHallLevels, proxyOf, readImport, tagOf } from '../src/services/accounts'
+import { backup, fetchPlayer, fromPlayer, fromVillage, newAccount, previousHallLevels, readImport, tagOf } from '../src/services/accounts'
 import { demo, mergeState } from '../src/services/state'
 import type { Item } from '../src/types'
 
@@ -56,12 +56,12 @@ test('in-game JSON imports known groups, preserving existing matching indices', 
 
 test('backup round-trip includes history and plans without enabling any network access', () => {
   const state = demo(data)
-  state.proxy = 'https://proxy.example'
+  state.accounts[0].hasKey = true
   state.accounts[0].autoSync = true
   const json = JSON.parse(backup(state))
   const restored = readImport(json, state, data)
   assert.equal(restored.type, 'backup')
-  assert.equal('proxy' in restored.patch, false)
+  assert.equal('hasKey' in json.accounts[0], false)
   assert.equal(restored.patch.accounts[0].autoSync, false)
   assert.deepEqual(restored.patch.accounts[0].levels, state.accounts[0].levels)
   assert.deepEqual(restored.patch.accounts[0].jobs, state.accounts[0].jobs)
@@ -81,32 +81,39 @@ test('re-import updates one account and records the differences', () => {
   assert.ok(state.accounts[1].history.some(s=>s.changes.some(c=>c.includes('85 → 86'))))
 })
 
-test('previous hall option, normalization and HTTPS proxy settings', () => {
+test('previous hall option and normalization', () => {
   const account = newAccount('A',15)
   const levels = previousHallLevels(account, data)
   assert.equal(levels['archer-queen:0'],data.find(i=>i.id==='archer-queen')!.levels.filter(l=>l.th<15).length)
   assert.equal(levels['builder-builder-hall:0'],undefined)
   assert.equal(tagOf(' #2pPYQ8G '),player.tag)
   assert.throws(() => tagOf('evil/url'))
-  assert.equal(proxyOf('http://127.0.0.1:8787/'),'http://127.0.0.1:8787')
-  assert.equal(proxyOf('https://proxy.example/base///'),'https://proxy.example/base')
-  assert.throws(() => proxyOf('http://proxy.example'))
-  assert.throws(() => proxyOf('https://proxy.example?token=abc'))
-  assert.throws(() => proxyOf('https://abcd@proxy.example'))
 })
 
-test('proxy fetch sends just an encoded tag and rejects mismatched profiles', async t => {
+test('direct API fetch only uses the Supercell endpoint and a bearer header', async t => {
   const account = newAccount('A', 15, player.tag)
   let result = player
   t.mock.method(globalThis, 'fetch', async (endpoint:string, init:RequestInit)=>{
-    assert.equal(endpoint, 'https://proxy.example/players/%232PPYQ8G')
+    assert.equal(endpoint, 'https://api.clashofclans.com/v1/players/%232PPYQ8G')
+    assert.deepEqual(init.headers,{Authorization:'Bearer abc.def.ghi'})
     assert.equal(init.credentials, 'omit')
     assert.equal(init.cache,'no-store')
     assert.equal(init.redirect,'error')
+    assert.equal(init.referrerPolicy,'no-referrer')
     return Response.json(result)
   })
-  const patch = await fetchPlayer(account, data, 'https://proxy.example')
+  const patch = await fetchPlayer(account, data, 'Bearer abc.def.ghi')
   assert.equal(patch.trophies,3000)
   result={...player, tag:'#2PP'}
-  await assert.rejects(fetchPlayer(account,data,'https://proxy.example'),/Spielertag/)
+  await assert.rejects(fetchPlayer(account,data,'abc.def.ghi'),/Spielertag/)
+})
+
+test('no secrets or untrusted text are disclosed by API errors', async t => {
+  const account = newAccount('A',15,player.tag)
+  const stub = t.mock.method(globalThis,'fetch',async()=>new Response('private response body',{status:403}))
+  await assert.rejects(fetchPlayer(account,data,'secret'),{message:/^Zugriff gesperrt.*IP-Adresse.*portal[.]$/})
+  await assert.rejects(fetchPlayer(account,data,''),/API-Schlüssel/)
+  await assert.rejects(fetchPlayer({...account,demo:true},data,'secret'),/Demo/)
+  await assert.rejects(fetchPlayer({...account,tag:'../wrong'},data,'secret'),/Spielertag/)
+  assert.equal(stub.mock.callCount(),1)
 })

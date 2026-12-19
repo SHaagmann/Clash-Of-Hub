@@ -1,59 +1,38 @@
 import { StreamDeck } from '../components/StreamDeck'
 import { useState } from 'react'
-import { Bell, BookOpen, Cloud, Database, Hammer, RefreshCw, ShieldCheck } from 'lucide-react'
+import { Bell, BookOpen, KeyRound, Database, Hammer, RefreshCw, ShieldCheck } from 'lucide-react'
 import type { GlobalProps } from '../types'
 import { plan } from '../services/planner'
-import { proxyOf } from '../services/accounts'
 import { Transfer } from './Accounts'
 
-function SettingsProxy({ props }: { props: GlobalProps }) {
-  const { state, save, update, account, sync, syncing, toast, navigate } = props
-  const [value, setValue] = useState(state.proxy)
-  const [error, setError] = useState('')
-  const ready = state.proxy && value === state.proxy && account.tag && !account.demo
+function SettingsSync({props}:{props:GlobalProps}){
+  const {account,update,sync,syncing,syncErrors}=props
   return <section className="panel stack">
     <div className="between">
-      <h2 className="row"><Cloud size={20} className="purple"/> Synchronisierung</h2>
+      <h2 className="row"><KeyRound size={20} className="purple"/> Synchronisierung</h2>
       <a className="btn compact" target="_blank" rel="noreferrer" href="https://github.com/SHaagmann/Clash-Of-Hub/blob/main/docs/sync.md"><BookOpen size={15}/> Anleitung</a>
     </div>
-    <p className="muted small">Nutze nur einen vertrauten Proxy. Er erhält deinen Spielertag. Der API-Schlüssel bleibt auf deinem Server. Gebäude, Mauern und Timer ergänzt du separat.</p>
-    <form className="stack" onSubmit={event => {
-      event.preventDefault()
-      try {
-        const proxy = proxyOf(value)
-        if (proxy !== state.proxy) {
-          save({proxy, accounts: state.accounts.map(a => ({...a, autoSync: false}))})
-        }
-        setValue(proxy)
-        setError('')
-        toast(proxy ? 'API-Proxy gespeichert.' : 'API-Proxy entfernt.')
-      } catch (e) { setError(e instanceof Error ? e.message : 'Bitte Proxy-URL prüfen.') }
-    }}>
-      <label className="field">Basis-URL des API-Proxys
-        <input type="url" placeholder="https://proxy.example.org" autoComplete="off" spellCheck={false} value={value}
-          onChange={event => { setValue(event.target.value); setError('') }}/>
-      </label>
-      {error && <p className="account-error" role="alert">{error}</p>}
-      {value !== state.proxy && state.accounts.some(a => a.autoSync) &&
-        <p className="muted small">Bei einem Proxywechsel wird die Automatik für alle Accounts deaktiviert.</p>}
-      <div className="row">
-        <button className="btn" disabled={value === state.proxy}>{value.trim() || !state.proxy ? 'URL speichern' : 'Proxy entfernen'}</button>
-        {ready && <button className="btn" type="button" disabled={syncing} onClick={() => void sync(account)}>
-          <RefreshCw size={16}/> Jetzt synchronisieren
-        </button>}
-      </div>
-    </form>
-    {account.demo || !account.tag ?
-      <div className="between small">
-        <p className="muted">Zum Synchronisieren brauchst du einen eigenen Account mit Spielertag.</p>
-        <button className="btn compact" onClick={() => navigate('accounts')}>Zu den Accounts</button>
-      </div>
-      : <label className="account-toggle">
-        <input type="checkbox" checked={account.autoSync} disabled={!ready} onChange={e => update({autoSync: e.target.checked})}/>
+    <p className="small muted">Für jedes Dorf speicherst du einen eigenen Schlüssel in diesem Browser. Beim Abruf sendet ClashHub Spielertag und Schlüssel direkt an Supercell. Gebäude, Mauern und Timer ergänzt du separat.</p>
+    <div className="between">
+      <strong>{account.name}</strong>
+      <span className="badge">{account.demo?'Demo':account.hasKey?'Schlüssel gespeichert':'Kein Schlüssel'}</span>
+    </div>
+    {account.hasKey&&<>
+      <label className="account-toggle">
+        <input type="checkbox" checked={account.autoSync} onChange={event=>update({autoSync:event.target.checked})}/>
         <span>Automatisch synchronisieren
-          <span className="small muted">Für {account.name} alle 30 Minuten, solange ClashHub geöffnet ist.</span>
+          <span className="small muted">Alle 30 Minuten, solange ClashHub geöffnet ist.</span>
         </span>
-      </label>}
+      </label>
+      {syncErrors[account.id]&&<p role="alert" className="small account-error">{syncErrors[account.id]}</p>}
+    </>}
+    <div className="row">
+      <a className="btn" href={account.demo?'#accounts?new=1':'#accounts?api=1'}>
+        {account.demo?'Eigenes Dorf hinzufügen':account.hasKey?'Schlüssel verwalten':'API-Schlüssel hinzufügen'}
+      </a>
+      {account.hasKey&&<button className="btn" disabled={syncing} onClick={()=>void sync(account)}><RefreshCw size={16}/>Jetzt synchronisieren</button>}
+    </div>
+    <p className="small muted">Verwende ein privates Browserprofil. Wer darin ClashHub öffnen kann, kann auch die gespeicherten Schlüssel nutzen.</p>
   </section>
 }
 
@@ -114,12 +93,12 @@ export default function Settings(props: GlobalProps) {
       <p className="small muted">Änderungen werden sofort für diesen Account gespeichert.</p>
     </section>
     <div className="grid2">
-      <SettingsProxy props={props} key={props.state.proxy}/>
+      <SettingsSync props={props}/>
       <div className="stack">
         <Notifications props={props}/>
         <section className="panel stack">
           <h2 className="row"><Database size={20} className="purple"/> Lokale Daten</h2>
-          <p className="small muted">Das Backup enthält alle Accounts, den Verlauf und deine Pläne. Proxy und Browserberechtigungen bleiben auf diesem Gerät.</p>
+          <p className="small muted">Das Backup enthält alle Accounts, den Verlauf und deine Pläne. API-Schlüssel und Browserberechtigungen sind ausgeschlossen.</p>
           <div className="row"><Transfer {...props}/></div>
         </section>
       </div>

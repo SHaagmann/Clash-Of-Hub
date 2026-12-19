@@ -6,7 +6,7 @@ Deutschsprachiger Fortschritts- und Upgrade-Planer für Clash of Clans. Du kanns
 
 ## Einstieg
 
-1. Öffne [Accounts](https://shaagmann.github.io/Clash-Of-Hub/#accounts) und lege ein Dorf manuell an oder importiere einen Dorfexport bzw. ein Spielerprofil als JSON. Mit „Vorherige Hallenstufen als maximiert übernehmen“ erhältst du einen korrigierbaren Startwert.
+1. Öffne [Accounts](https://shaagmann.github.io/Clash-Of-Hub/#accounts) und wähle **Account hinzufügen → Per API**. Gib den Spielertag und API-Schlüssel ein und klicke auf **Dorf laden & speichern**. Du kannst auch ein Dorf manuell anlegen oder einen Dorfexport bzw. ein Spielerprofil als JSON importieren. Mit „Vorherige Hallenstufen als maximiert übernehmen“ erhältst du einen korrigierbaren Startwert.
 2. Prüfe im Fortschritt die einzelnen Gebäude, Mauern und Einheiten. Du kannst auch mehrere gleiche Gebäude gleichzeitig setzen. In den Detailfenstern stellst du die Priorität der nächsten Upgrades ein. Ein Wechsel zwischen Heimatdorf und Bauarbeiterbasis ist über die Dorfauswahl möglich.
 3. Wähle im [Upgrade-Planer](https://shaagmann.github.io/Clash-Of-Hub/#planner) deine Strategie, die Anzahl der Bauarbeiter und den Rabatt. Über das Uhrsymbol trägst du laufende Upgrades mit ihrer Restzeit ein. „Automatisch planen“ erstellt einen Vorschlag für die nächsten freien Plätze. Du kannst die Warteschlange bearbeiten und geplante Upgrades vorziehen.
 4. Übernimm nach dem tatsächlichen Abschluss das neue Level. Ein bereits per Profilabgleich oder manueller Eingabe bestätigtes Level entfernt den zugehörigen Auftrag ebenfalls. Die Statistiken zeigen Änderungen und Vergleiche zwischen Accounts.
@@ -22,7 +22,11 @@ Deutschsprachiger Fortschritts- und Upgrade-Planer für Clash of Clans. Du kanns
 
 ## API und lokale Nutzung
 
-Ein Spielerprofil lässt sich mit dem [lokalen Skript oder einem eigenen Proxy](docs/sync.md) synchronisieren. Der API-Schlüssel gehört ausschließlich auf den Rechner mit freigeschalteter IP. Die optionale Automatik prüft bei geöffneter App alle 30 Minuten. Gebäude, Mauerstücke und Timer liefert die Spieler-API nicht. Trage sie manuell ein oder ergänze unterstützte Level über einen Dorfexport.
+Jedes Dorf kann einen eigenen API-Schlüssel im Browser verwenden. Ein Klick aktualisiert einzelne oder alle verbundenen Dörfer. Die optionale Automatik synchronisiert bei geöffneter App alle 30 Minuten. Spielertag und Schlüssel gehen beim Abruf direkt an Supercell. Im Entwicklerportal muss die öffentliche IP des verwendeten Netzwerks freigegeben sein.
+
+Die Schlüssel liegen verschlüsselt in einem getrennten IndexedDB-Speicher. Wer Zugriff auf dasselbe Browserprofil oder dieselbe Web-Herkunft hat, kann sie verwenden. Backups enthalten keine API-Schlüssel. Nach einer vollständigen Wiederherstellung musst du die Schlüssel erneut eintragen. Siehe [Einrichtung und Datenschutz](docs/sync.md).
+
+Gebäude, Mauerstücke und Timer liefert die Spieler-API nicht. Trage sie manuell ein oder ergänze unterstützte Level über einen Dorfexport.
 
 Die PWA speichert nach dem ersten vollständigen Laden auch die Spieldaten und Grafiken offline. Browsermitteilungen zu Timern benötigen die Freigabe und eine aktive App. Unter **Einstellungen → Stream Deck** kannst du Direktlinks für die Aktion „Webseite“ kopieren. Der Standardbrowser verwendet sein lokales Profil.
 

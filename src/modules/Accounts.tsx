@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
-import { ArrowDownToLine, ArrowUpFromLine, Check, ChevronRight, CirclePlus, CloudDownload, GitCompare, Medal, Pencil, RefreshCw, Shield, Trash2, Trophy, Users } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ArrowDownToLine, ArrowUpFromLine, Check, ChevronRight, CirclePlus, Eye, EyeOff, ExternalLink, KeyRound, ShieldCheck, GitCompare, Medal, Pencil, RefreshCw, Shield, Trash2, Trophy, Users } from 'lucide-react'
 import { Art } from '../components/Art'
 import { Modal } from '../components/Modal'
-import { backup, fetchPlayer, hallMax, MAX_BACKUP_SIZE, newAccount, previousHallLevels, readImport, tagOf } from '../services/accounts'
+import { backup, hallMax, MAX_BACKUP_SIZE, newAccount, previousHallLevels, readImport, tagOf } from '../services/accounts'
 import type { Account, GlobalProps } from '../types'
 import { entries, fmt, summary } from '../utils/game'
 import './accounts.css'
@@ -65,7 +65,7 @@ export function Transfer(props: GlobalProps) {
         </> : <>
           {preview.type === 'backup' ? <>
             <h3>Backup mit {preview.patch.accounts.length} Accounts</h3>
-            <p className="account-error">Dieses Backup ersetzt alle lokalen Accounts, Verläufe und Baupläne. Die automatische Synchronisierung wird deaktiviert.</p>
+            <p className="account-error">Dieses Backup ersetzt alle lokalen Accounts, Verläufe und Baupläne. Gespeicherte API-Schlüssel werden entfernt. Hinterlege sie nach dem Import erneut.</p>
             <button className="btn" onClick={exportFile}>Vorher lokale Daten sichern</button>
           </> : <>
             <div className="row">
@@ -103,134 +103,195 @@ export function Transfer(props: GlobalProps) {
   </>
 }
 
-function AccountForm({ props, existing, close }: {
-  props: GlobalProps; existing?: Account; close: () => void
-}) {
-  const { data, state, toast, navigate } = props
-  const latest = useRef(props)
-  useEffect(() => { latest.current = props }, [props])
-  const [byTag, setByTag] = useState(false)
-  const [prefill, setPrefill] = useState(false)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [th, setTh] = useState(existing?.th ?? Math.min(15, hallMax(data, 'home')))
-  const [bh, setBh] = useState(existing?.bh ?? 0)
-  const [name, setName] = useState(existing?.name ?? '')
-  const [tag, setTag] = useState(existing?.tag ?? '')
+type Editor = {mode:'manual'|'api'; account?:Account}
 
-  return <Modal title={existing ? 'Account bearbeiten' : 'Account hinzufügen'} onClose={() => { if (!busy) close() }}>
-    <form className="stack" onSubmit={async event => {
+function AccountForm({props,editor,close}:{props:GlobalProps;editor:Editor;close:()=>void}){
+  const {account:existing}=editor
+  const {data,state,toast,connect,save}=props
+  const [byTag,setByTag]=useState(editor.mode==='api')
+  const [prefill,setPrefill]=useState(false)
+  const [error,setError]=useState('')
+  const [busy,setBusy]=useState(false)
+  const [localOnly,setLocalOnly]=useState(false)
+  const [auto,setAuto]=useState(existing?.hasKey?existing.autoSync:true)
+  const [visible,setVisible]=useState(false)
+  const [remove,setRemove]=useState(false)
+  const [th,setTh]=useState(existing?.th??Math.min(15,hallMax(data,'home')))
+  const [bh,setBh]=useState(existing?.bh??0)
+  const [name,setName]=useState(existing?.name??'')
+  const [tag,setTag]=useState(existing?.tag??'')
+  const manualFields=!byTag||(!existing&&localOnly)
+  const tagChanged=existing?.hasKey&&tag.trim().toUpperCase().replace(/^#/,'').replaceAll('O','0')!==existing.tag.slice(1)
+  const title=existing?(byTag?'API-Schlüssel verwalten':'Account bearbeiten'):'Account hinzufügen'
+
+  if(remove&&existing)return <Modal title="API-Schlüssel entfernen?" onClose={()=>setRemove(false)}>
+    <div className="stack">
+      <p>Der Schlüssel für „{existing.name}“ wird aus diesem Browser gelöscht. Deine Dorfdaten bleiben erhalten. Die automatische Synchronisierung wird ausgeschaltet.</p>
+      <div className="between">
+        <button className="btn" onClick={()=>setRemove(false)}>Abbrechen</button>
+        <button className="btn danger" onClick={()=>{
+          save({accounts:state.accounts.map(a=>a.id===existing.id?{...a,hasKey:false,autoSync:false}:a)})
+          close()
+          toast('API-Schlüssel entfernt.')
+        }}>Schlüssel entfernen</button>
+      </div>
+    </div>
+  </Modal>
+
+  return <Modal title={title} onClose={()=>{if(!busy)close()}}>
+    <form className="stack" autoComplete="off" onSubmit={async event=>{
       event.preventDefault()
-      const fields = new FormData(event.currentTarget)
+      if(busy)return
+      const form=event.currentTarget
+      const fields=new FormData(form)
       setError('')
-      try {
-        const cleanTag = existing?.demo ? existing.tag : tag.trim() || byTag ? tagOf(tag) : ''
-        if (cleanTag && state.accounts.some(a => a.id !== existing?.id && !a.demo && a.tag === cleanTag)) {
-          throw new Error('Diesen Spielertag hast du bereits hinzugefügt.')
+      try{
+        const cleanTag=existing?.demo?existing.tag:tag.trim()||byTag?tagOf(tag):''
+        if(cleanTag&&state.accounts.some(a=>a.id!==existing?.id&&!a.demo&&a.tag===cleanTag)){
+          throw new Error('Diesen Spielertag hast du bereits hinzugefügt. Du kannst den Schlüssel am vorhandenen Dorf ändern.')
         }
-        if (!byTag && !name.trim()) throw new Error('Bitte gib einen Namen ein.')
-        const current = state.accounts.find(a => a.id === existing?.id)
-        const next: Account = {
-          ...(current ?? newAccount(name.trim(), th)), name: name.trim(), tag: cleanTag, th, bh,
-          trophies: Number(fields.get('trophies')), builderTrophies: Number(fields.get('builderTrophies')),
-          autoSync: !!current?.autoSync && current.tag === cleanTag,
+        if(!byTag&&!name.trim())throw new Error('Bitte gib einen Namen ein.')
+        const current=state.accounts.find(a=>a.id===existing?.id)
+        if(existing&&current!==existing)throw new Error('Das Dorf wurde zwischenzeitlich geändert. Öffne es erneut.')
+        const next:Account={...(current??newAccount(name.trim()||cleanTag,th)),tag:cleanTag}
+        if(manualFields){
+          next.name=name.trim()||cleanTag
+          next.th=th
+          next.bh=bh
+          next.trophies=Number(fields.get('trophies'))
+          next.builderTrophies=Number(fields.get('builderTrophies'))
         }
-        if (byTag) {
+        if(byTag){
           setBusy(true)
-          Object.assign(next, await fetchPlayer(next, data, state.proxy))
+          const input=form.querySelector<HTMLInputElement>('[data-api-input]')!
+          next.autoSync=auto&&!localOnly
+          await connect(existing,next,input.value,!localOnly,prefill)
+          input.value=''
+          toast(localOnly?'Dorf und Schlüssel lokal gespeichert.':'Profil geladen und Schlüssel lokal gespeichert.')
+        }else{
+          if(current?.tag!==cleanTag){
+            next.autoSync=false
+            next.hasKey=false
+            next.synced=undefined
+          }
+          if(prefill&&!existing)next.levels={...previousHallLevels(next,data),...next.levels}
+          save({accounts:existing?state.accounts.map(a=>a.id===next.id?next:a):[...state.accounts,next],active:next.id})
+          toast(existing?'Account gespeichert.':'Account hinzugefügt.')
         }
-        if (prefill && !existing) {
-          next.levels = { ...previousHallLevels(next, data), ...next.levels }
-        }
-        const accounts = latest.current.state.accounts
-        latest.current.save({
-          accounts: existing ? accounts.map(a => a.id === next.id ? next : a) : [...accounts, next],
-          active: next.id,
-        })
-        toast(existing ? 'Account gespeichert.' : 'Account hinzugefügt.')
         close()
-      } catch (e) {
+      }catch(e){
         setError(errorText(e))
         setBusy(false)
       }
     }}>
-      {!existing && <div className="tabs">
-        <button type="button" className={!byTag ? 'active' : ''} onClick={() => { setByTag(false); setError('') }}>Manuell</button>
-        <button type="button" className={byTag ? 'active' : ''} onClick={() => { setByTag(true); setError('') }}>Per Spielertag</button>
+      {!existing&&<div className="tabs">
+        <button disabled={busy} type="button" className={byTag?'active':''} onClick={()=>{setByTag(true);setError('')}}>Per API</button>
+        <button disabled={busy} type="button" className={!byTag?'active':''} onClick={()=>{setByTag(false);setError('');setVisible(false)}}>Manuell</button>
       </div>}
-      {!byTag && <label className="field">Accountname
-        <input required value={name} onChange={e => setName(e.target.value)} placeholder="Mein Dorf" maxLength={64}/>
+      {byTag&&existing&&<div className="row">
+        <Art name={'th-'+existing.th} size={48}/>
+        <div><h3>{existing.name}</h3><span className="muted small">{existing.hasKey?'Schlüssel gespeichert · Zum Ersetzen neu eingeben':'Noch kein API-Schlüssel'}</span></div>
+      </div>}
+      {manualFields&&<label className="field">Accountname{byTag?' (optional)':''}
+        <input required={!byTag} value={name} onChange={e=>setName(e.target.value)} placeholder="Mein Dorf" maxLength={64}/>
       </label>}
-      {!existing?.demo && <label className="field">Spielertag{!byTag && ' (optional)'}
-        <input placeholder="#2PPYQ8G" value={tag} onChange={e => setTag(e.target.value)} maxLength={16} required={byTag} spellCheck={false} autoComplete="off"/>
+      {!existing?.demo&&<label className="field">Spielertag{!byTag&&' (optional)'}
+        <input placeholder="#2PPYQ8G" readOnly={busy||(byTag&&!!existing?.tag)} value={tag}
+          onChange={e=>setTag(e.target.value)} maxLength={16} required={byTag} spellCheck={false} autoComplete="off"/>
       </label>}
-      {byTag ? state.proxy
-        ? <p className="small muted">Dein Tag wird an {new URL(state.proxy).host} gesendet. Gebäude, Mauern und laufende Timer kannst du danach ergänzen.</p>
-        : <div className="stack">
-          <p className="muted">Für den Abruf per Spielertag brauchst du einen eigenen API-Proxy. Ohne Proxy kannst du dein Dorf manuell anlegen oder einen Dorfexport importieren.</p>
-          <button type="button" className="btn" onClick={() => { close(); navigate('settings') }}>Proxy einrichten <ChevronRight size={16}/></button>
-        </div>
-        : <>
-          <div className="account-fields">
-            <label className="field">Rathaus
-              <select value={th} onChange={e => setTh(Number(e.target.value))}>
-                {Array.from({ length: hallMax(data, 'home') }, (_, i) => <option key={i} value={i + 1}>Level {i + 1}</option>)}
-              </select>
-            </label>
-            <label className="field">Bauarbeiterhalle
-              <select value={bh} onChange={e => setBh(Number(e.target.value))}>
-                <option value="0">Gesperrt</option>
-                {Array.from({ length: hallMax(data, 'builder') }, (_, i) => <option key={i} value={i + 1}>Level {i + 1}</option>)}
-              </select>
-            </label>
-            <label className="field">Trophäen · Heimatdorf
-              <input name="trophies" type="number" defaultValue={existing?.trophies ?? 0} min="0" max="9999999" required/>
-            </label>
-            <label className="field">Trophäen · Basis
-              <input name="builderTrophies" type="number" defaultValue={existing?.builderTrophies ?? 0} min="0" max="9999999" required/>
-            </label>
+      {byTag&&<>
+        <div className="field">
+          <div className="between">
+            <label htmlFor="village-token">{existing?.hasKey?'Neuer API-Schlüssel':'API-Schlüssel'}</label>
+            <a className="purple" href="https://developer.clashofclans.com/" target="_blank" rel="noreferrer">Bei Supercell erstellen <ExternalLink size={13} className="inline"/></a>
           </div>
-        </>}
-      {!existing && <label className="account-toggle">
-        <input type="checkbox" checked={prefill} onChange={e => setPrefill(e.target.checked)}/>
+          <div className="account-key-input">
+            <input id="village-token" data-api-input type={visible?'text':'password'} required maxLength={8192}
+              autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} readOnly={busy}
+              placeholder="API-Schlüssel einfügen" onBlur={()=>setVisible(false)}/>
+            <button type="button" className="icon-btn" aria-label={visible?'Schlüssel ausblenden':'Schlüssel anzeigen'}
+              onMouseDown={e=>e.preventDefault()} onClick={()=>setVisible(!visible)}>
+              {visible?<EyeOff size={17}/>:<Eye size={17}/>}
+            </button>
+          </div>
+        </div>
+        <div className="account-key-hint small">
+          <ShieldCheck size={18}/><div>
+            <b>Nur in diesem Browser gespeichert</b>
+            <p>Der Schlüssel geht beim Abruf direkt an Supercell und bleibt aus Backups heraus. Gib im Entwicklerportal die öffentliche IP deines aktuellen Netzwerks frei.</p>
+          </div>
+        </div>
+        <label className="account-toggle">
+          <input type="checkbox" checked={auto&&!localOnly} disabled={busy||localOnly} onChange={e=>setAuto(e.target.checked)}/>
+          <span>Automatisch synchronisieren<span className="muted small">Alle 30 Minuten bei geöffneter App.</span></span>
+        </label>
+        <label className="account-toggle">
+          <input type="checkbox" checked={localOnly} disabled={busy} onChange={e=>{setLocalOnly(e.target.checked);setError('')}}/>
+          <span>Nur speichern, später abrufen</span>
+        </label>
+      </>}
+      {manualFields&&<div className="account-fields">
+        <label className="field">Rathaus
+          <select value={th} onChange={e=>setTh(Number(e.target.value))}>
+            {Array.from({length:hallMax(data,'home')},(_,i)=><option key={i} value={i+1}>Level {i+1}</option>)}
+          </select>
+        </label>
+        <label className="field">Bauarbeiterhalle
+          <select value={bh} onChange={e=>setBh(Number(e.target.value))}>
+            <option value="0">Gesperrt</option>
+            {Array.from({length:hallMax(data,'builder')},(_,i)=><option key={i} value={i+1}>Level {i+1}</option>)}
+          </select>
+        </label>
+        <label className="field">Trophäen · Heimatdorf
+          <input name="trophies" type="number" defaultValue={existing?.trophies??0} min="0" max="9999999" required/>
+        </label>
+        <label className="field">Trophäen · Basis
+          <input name="builderTrophies" type="number" defaultValue={existing?.builderTrophies??0} min="0" max="9999999" required/>
+        </label>
+      </div>}
+      {!existing&&<label className="account-toggle">
+        <input type="checkbox" disabled={busy} checked={prefill} onChange={e=>setPrefill(e.target.checked)}/>
         <span>Vorherige Hallenstufen als maximiert übernehmen
-          <span className="muted small">Du kannst alle Level im Tracker korrigieren.</span>
+          <span className="muted small">Gebäude und Mauern kannst du im Tracker korrigieren.</span>
         </span>
       </label>}
-      {existing && (existing.th > th || existing.bh > bh) && <p className="account-error">Niedrigere Hallenstufen können erfasste Level und laufende Pläne zurücksetzen. Sichere dein Dorf vor dem Wechsel.</p>}
-      {error && <p className="account-error" role="alert">{error}</p>}
+      {tagChanged&&<p className="account-error">Bei einem Tag-Wechsel wird der bisherige Schlüssel entfernt. Für ein anderes Dorf lege einen neuen Account an.</p>}
+      {existing&&(existing.th>th||existing.bh>bh)&&<p className="account-error">Niedrigere Hallenstufen können erfasste Level und laufende Pläne zurücksetzen. Sichere dein Dorf vor dem Wechsel.</p>}
+      {error&&<p className="account-error" role="alert">{error}</p>}
       <div className="between">
         <button className="btn" type="button" disabled={busy} onClick={close}>Abbrechen</button>
-        <button className="btn primary" disabled={busy || (byTag && !state.proxy)}>{busy ? 'Wird geladen …' : existing ? 'Speichern' : byTag ? 'Profil laden' : 'Account anlegen'}</button>
+        <button className="btn primary" disabled={busy}>{busy?'Wird gespeichert …':byTag?(localOnly?'Lokal speichern':'Dorf laden & speichern'):existing?'Speichern':'Account anlegen'}</button>
       </div>
+      {byTag&&existing?.hasKey&&<button type="button" disabled={busy} className="btn danger" onClick={()=>setRemove(true)}>
+        <Trash2 size={15}/>Schlüssel entfernen
+      </button>}
     </form>
   </Modal>
 }
 
-function requestedDialog() {
-  const query = new URLSearchParams(location.hash.split('?')[1])
-  return query.has('new') ? 'new' : query.has('edit') ? 'edit' : undefined
+function requestedDialog(account:Account):Editor|undefined{
+  const query=new URLSearchParams(location.hash.split('?')[1])
+  if(query.has('new'))return {mode:'api'}
+  if(query.has('edit'))return {mode:'manual',account}
+  if(query.has('api'))return {mode:'api',account:account.demo?undefined:account}
 }
 
 export default function Accounts(props: GlobalProps) {
-  const { account, state, data, save, sync, syncing, toast, navigate, village } = props
-  const [form, setForm] = useState<Account | 'new' | undefined>(() => {
-    const dialog = requestedDialog()
-    return dialog === 'edit' ? account : dialog
-  })
+  const { account, state, data, save, sync, syncAll, syncErrors, syncing, toast, navigate, village } = props
+  const [form, setForm] = useState<Editor|undefined>(()=>requestedDialog(account))
+  const connected = state.accounts.filter(a=>a.hasKey&&!a.demo&&a.tag)
   const [removing, setRemoving] = useState<Account>()
   const [awards, setAwards] = useState(false)
   useEffect(() => {
     function open() {
-      const dialog = requestedDialog()
-      setForm(dialog === 'edit' ? account : dialog)
+      setForm(requestedDialog(account))
     }
     window.addEventListener('hashchange', open)
     return () => window.removeEventListener('hashchange', open)
   }, [account])
   function closeForm() {
     setForm(undefined)
-    if (requestedDialog()) history.replaceState(null, '', '#accounts')
+    if (requestedDialog(account)) history.replaceState(null, '', '#accounts')
   }
   function remove(a: Account) {
     const accounts = state.accounts.filter(item => item.id !== a.id)
@@ -242,7 +303,10 @@ export default function Accounts(props: GlobalProps) {
   const totalStars = account.achievements.reduce((n, a) => n + a.stars, 0)
   return <div className="stack">
     <div className="between">
-      <button className="btn primary" onClick={() => setForm('new')}><CirclePlus size={18}/> Account hinzufügen</button>
+      <div className="row">
+        <button className="btn primary" onClick={() => setForm({mode:'api'})}><CirclePlus size={18}/> Account hinzufügen</button>
+        {connected.length>1&&<button className="btn" disabled={syncing} onClick={()=>void syncAll()}><RefreshCw size={16}/>Alle synchronisieren</button>}
+      </div>
       <div className="row"><Transfer {...props}/></div>
     </div>
     <div className="grid2">
@@ -268,11 +332,23 @@ export default function Accounts(props: GlobalProps) {
             </div>
             <div className="bar account-progress"><i style={{width: stats.percent + '%'}}/></div>
           </div>
+          {!a.demo&&<div className="account-connection">
+            <div className="between">
+              <button className="account-key-link" onClick={()=>setForm({mode:'api',account:a})}
+                aria-label={'API-Schlüssel für '+a.name}>
+                <KeyRound size={16}/>{a.hasKey?'Schlüssel verwalten':'API-Schlüssel hinzufügen'}
+              </button>
+              {a.hasKey&&<button className="icon-btn" title="Dorf synchronisieren" disabled={syncing} onClick={()=>void sync(a)}
+                aria-label={a.name+' synchronisieren'}><RefreshCw size={16}/></button>}
+            </div>
+            {a.hasKey&&<p className="muted small">{a.autoSync?'Automatisch · 30 Min.':'Manuell'} · {a.synced?'Zuletzt '+new Date(a.synced).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}):'Noch kein Abruf'}</p>}
+            {a.hasKey&&syncErrors[a.id]&&<p className="account-error small" role="alert">{syncErrors[a.id]}</p>}
+          </div>}
           <div className="between">
             {active ? <button className="btn compact" onClick={() => navigate('dashboard')}>Dashboard <ChevronRight size={16}/></button>
               : <button className="btn compact" onClick={() => save({active: a.id})}>Auswählen</button>}
             <div className="row">
-              <button className="icon-btn" aria-label={a.name + ' bearbeiten'} onClick={() => setForm(a)}><Pencil size={16}/></button>
+              <button className="icon-btn" aria-label={a.name + ' bearbeiten'} onClick={() => setForm({mode:'manual',account:a})}><Pencil size={16}/></button>
               <button className="icon-btn" aria-label={a.name + ' löschen'} onClick={() => setRemoving(a)}><Trash2 size={16}/></button>
             </div>
           </div>
@@ -297,16 +373,17 @@ export default function Accounts(props: GlobalProps) {
         <p className="small muted">{account.demo ? 'Demo mit Beispieldaten.' :
           account.synced ? 'Spielerprofil abgerufen am ' + new Date(account.synced).toLocaleString('de-DE') :
           'Noch kein Spielerprofil importiert.'}</p>
-        {!account.demo && (account.tag && state.proxy
-          ? <button className="btn compact" disabled={syncing} onClick={() => void sync(account)}><RefreshCw size={15}/> Synchronisieren</button>
-          : <button className="btn compact" onClick={() => account.tag ? navigate('settings') : setForm(account)}><CloudDownload size={15}/>{account.tag ? 'Proxy einrichten' : 'Spielertag ergänzen'}</button>)}
+        {!account.demo&&account.hasKey&&<label className="account-toggle">
+          <input type="checkbox" checked={account.autoSync} onChange={e=>props.update({autoSync:e.target.checked})}/>
+          <span>Alle 30 Minuten synchronisieren</span>
+        </label>}
       </div>
     </section>
     <p className="small muted">ClashHub speichert deine Daten nur in diesem Browser. Für einen Gerätewechsel oder vor dem Löschen von Websitedaten solltest du ein Backup speichern.</p>
-    {form && <AccountForm props={props} existing={form === 'new' ? undefined : form} close={closeForm}/>}
+    {form && <AccountForm props={props} editor={form} close={closeForm}/>}
     {removing && <Modal title="Account löschen?" onClose={() => setRemoving(undefined)}>
       <div className="stack">
-        <p>„{removing.name}“ mit allen lokalen Plänen und dem Verlauf dauerhaft löschen? Dein Account im Spiel bleibt bestehen.</p>
+        <p>„{removing.name}“ mit API-Schlüssel, lokalen Plänen und Verlauf dauerhaft löschen? Dein Account im Spiel bleibt bestehen.</p>
         {state.accounts.length === 1 && <p className="muted">Danach startest du mit einem leeren Dorf.</p>}
         <div className="between">
           <button className="btn" onClick={() => setRemoving(undefined)}>Abbrechen</button>

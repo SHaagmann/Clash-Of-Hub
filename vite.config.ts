@@ -5,7 +5,16 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
   base:'./',
-  plugins:[react(),tailwindcss(),VitePWA({
+  plugins:[react(),tailwindcss(),{
+    name:'clashhub-privacy',
+    apply:'build',
+    transformIndexHtml(){
+      return [{tag:'meta',injectTo:'head-prepend',attrs:{
+        'http-equiv':'Content-Security-Policy',
+        content:"default-src 'self'; connect-src 'self' https://api.clashofclans.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'"
+      }}]
+    },
+  },VitePWA({
     registerType:'autoUpdate',
     includeAssets:['crest.svg','icon-192.png','icon-512.png'],
     workbox:{

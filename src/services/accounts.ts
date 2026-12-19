@@ -1,4 +1,5 @@
 import type { Account, Item, State, Village } from '../types'
+import { tokenOf } from './credentials'
 import { entries, keyFor } from '../utils/game'
 
 export function newAccount(name: string, th: number, tag = ''): Account {
@@ -26,21 +27,6 @@ export function tagOf(value: string) {
     throw new Error('Ungültiger Spielertag. Erlaubt sind 0, 2, 8, 9, P, Y, L, Q, G, R, J, C, U und V.')
   }
   return '#' + tag
-}
-
-export function proxyOf(value: string) {
-  if (!value.trim()) return ''
-  let url: URL
-  try { url = new URL(value.trim()) }
-  catch { throw new Error('Bitte gib die vollständige Proxy-URL mit https:// ein.') }
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
-  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) {
-    throw new Error('Verwende HTTPS oder einen lokalen Proxy auf localhost.')
-  }
-  if (url.username || url.password || url.search || url.hash) {
-    throw new Error('Gib nur die Basis-URL ohne Anmeldedaten, Parameter oder Fragment an.')
-  }
-  return url.href.replace(/\/+$/, '')
 }
 
 function check(valid: unknown, reason = 'Die Datei enthält ungültige oder unvollständige Daten.'): asserts valid {
@@ -111,28 +97,34 @@ export function fromPlayer(input: unknown, a: Account, data: Item[]): Partial<Ac
   return profile
 }
 
-export async function fetchPlayer(a: Account, data: Item[], proxy: string): Promise<Partial<Account>> {
-  const base = proxyOf(proxy)
-  check(base, 'Bitte zuerst einen API-Proxy in den Einstellungen eintragen.')
+export async function fetchPlayer(a: Account, data: Item[], value: string): Promise<Partial<Account>> {
+  if (a.demo) throw new Error('Für die Demo ist keine Synchronisierung verfügbar.')
   const tag = tagOf(a.tag)
+  const token = tokenOf(value)
   let response: Response
   try {
-    response = await fetch(base + '/players/' + encodeURIComponent(tag), {
+    response = await fetch('https://api.clashofclans.com/v1/players/' + encodeURIComponent(tag), {
+      method: 'GET', mode: 'cors', headers: { Authorization: 'Bearer ' + token },
       cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
       signal: AbortSignal.timeout(15000),
     })
   } catch {
-    throw new Error('Proxy nicht erreichbar. Bitte Verbindung, URL und erlaubte Herkunft prüfen.')
+    // Some API failures omit the CORS header. Browsers hide the status then.
+    throw new Error('Supercell nicht erreichbar oder Zugriff vom Browser blockiert. Prüfe Verbindung, API-Schlüssel und die freigegebene öffentliche IP-Adresse.')
   }
   if (!response.ok) {
     const errors: Record<number, string> = {
-      403: 'Zugriff gesperrt. Prüfe Tag-Freigabe, API-Schlüssel und IP-Adresse des Proxys.',
+      400: 'Supercell hat die Anfrage abgelehnt. Prüfe den Spielertag.',
+      401: 'Ungültiger API-Schlüssel. Bitte ersetze ihn für dieses Dorf.',
+      403: 'Zugriff gesperrt. Prüfe den API-Schlüssel und die öffentliche IP-Adresse im Supercell-Entwicklerportal.',
       404: 'Spieler nicht gefunden. Bitte prüfe den Tag.',
       429: 'Zu viele Anfragen. Bitte versuche es später erneut.',
+      503: 'Supercell führt Wartungsarbeiten durch. Versuche es später erneut.',
     }
-    throw new Error(errors[response.status] || 'Der API-Proxy meldet einen Fehler (' + response.status + ').')
+    throw new Error(errors[response.status] || 'Supercell meldet einen Fehler (' + response.status + ').')
   }
-  return fromPlayer(await response.json(), a, data)
+  const profile:unknown = await response.json().catch(() => { throw new Error('Ungültige Antwort von Supercell.') })
+  return fromPlayer(profile, a, data)
 }
 
 // The in-game JSON export groups identical levels in "cnt" bundles. It
@@ -179,11 +171,11 @@ export function fromVillage(input: unknown, a: Account, data: Item[]) {
 
 export const MAX_BACKUP_SIZE = 25 * 1024 * 1024
 export function backup(state: State) {
-  // URLs, permissions and permission to send tags to a proxy are device-local.
+  // Connection metadata, credentials and browser permissions are device-local.
   return JSON.stringify({
     format: 'ClashHub', version: 1, exportedAt: new Date().toISOString(),
     active: state.active, village: state.village,
-    accounts: state.accounts.map(a => ({ ...a, autoSync: false })),
+    accounts: state.accounts.map(({hasKey, ...a}) => ({...a, autoSync: false})),
   }, null, 2)
 }
 
