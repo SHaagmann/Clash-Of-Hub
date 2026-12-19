@@ -1,4 +1,6 @@
 import { PublicIp } from '../components/PublicIp'
+import { WindowsDownload } from '../components/WindowsDownload'
+import { desktop } from '../services/desktop'
 import { StreamDeck } from '../components/StreamDeck'
 import { useState } from 'react'
 import { Bell, BookOpen, KeyRound, Database, Hammer, RefreshCw, ShieldCheck } from 'lucide-react'
@@ -15,6 +17,7 @@ function SettingsSync({props}:{props:GlobalProps}){
     </div>
     <p className="small muted">Du kannst denselben Entwickler-Schlüssel für mehrere Dörfer verwenden. Beim Abruf sendet ClashHub Spielertag und Schlüssel direkt an Supercell. Gebäude, Mauern und laufende Upgrades kannst du <a href="#accounts?import=1" className="purple underline">aus dem Spiel importieren</a>.</p>
     <PublicIp account={account}/>
+    {desktop?<p className="small gold">Windows · Lass ClashHub.exe und den Browser-Tab für den automatischen Abruf geöffnet.</p>:<WindowsDownload/>}
     <div className="between">
       <strong>{account.name}</strong>
       <span className="badge">{account.demo?'Demo':account.hasKey?'Schlüssel gespeichert':'Kein Schlüssel'}</span>

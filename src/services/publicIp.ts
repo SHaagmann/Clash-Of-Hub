@@ -1,7 +1,9 @@
-// The IPv4-only endpoint returns the address seen from this browser's network.
+import {desktop,localRequest} from './desktop'
+
+// The IPv4-only endpoint returns the address seen from the sync client's network.
 // Keep this request separate from authenticated Supercell requests.
 export async function fetchPublicIp():Promise<string>{
-  const response=await fetch('https://api.ipify.org?format=json',{
+  const response=desktop?await localRequest('ip',AbortSignal.timeout(15000)):await fetch('https://api.ipify.org?format=json',{
     mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',
     referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10000),
   })

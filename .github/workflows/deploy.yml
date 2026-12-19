@@ -13,6 +13,43 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache: false
+      - run: npm ci
+      - run: npm run build:desktop
+      - name: Test and build the local Windows app
+        working-directory: desktop
+        run: |
+          go test ./...
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          go build -trimpath -buildvcs=false -o ClashHub.exe .
+      - name: Start the executable and check its local interface
+        working-directory: desktop
+        run: ./smoke-test.ps1
+      - name: Package the Windows download
+        working-directory: desktop
+        run: |
+          $zip = "ClashHub-Windows-x64.zip"
+          Compress-Archive -Path ClashHub.exe, README.md -DestinationPath $zip
+          $digest = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -Path "$zip.sha256" -Value "$digest  $zip" -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: windows
+          path: desktop/ClashHub-Windows-x64.zip*
+          if-no-files-found: error
   build:
     runs-on: ubuntu-latest
     steps:
@@ -24,12 +61,35 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request'
+        with:
+          name: website
+          path: dist
+          if-no-files-found: error
+  package:
+    needs: [build, windows]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: website
+          path: dist
+      - uses: actions/download-artifact@v5
+        with:
+          name: windows
+          path: dist
+      - name: Verify the Windows archive
+        working-directory: dist
+        run: |
+          sha256sum --check ClashHub-Windows-x64.zip.sha256
+          unzip -t ClashHub-Windows-x64.zip
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
   deploy:
-    needs: build
+    needs: package
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

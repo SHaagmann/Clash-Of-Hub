@@ -1,5 +1,7 @@
 # Dörfer und API-Schlüssel im Browser
 
+**Wenn auf Windows sowohl der Profilabruf als auch der Schlüsseltest keine lesbare Antwort liefern**, kannst du [ClashHub für Windows x64](https://shaagmann.github.io/Clash-Of-Hub/ClashHub-Windows-x64.zip) verwenden. Entpacke das Archiv und starte **ClashHub.exe**. Die App öffnet sich im Browser. Sie liest über das lokale Programm auch HTTP-Fehler, die der Browser auf GitHub Pages nicht anzeigen kann. Für vorhandene Dörfer beachte die [Anleitung zur Datenübernahme](../desktop/README.md).
+
 ## Ein Dorf direkt verbinden
 
 Du brauchst **nur deinen Spielertag** (z. B. `#2PPYQ8G` unter dem Spielernamen im Spiel) **und einen Entwickler-Schlüssel**. Den kurzen Dorf-Token aus dem Spiel gibst du in ClashHub nirgends ein.
@@ -30,7 +32,7 @@ Der im Spiel erzeugte API-Token dient zur Bestätigung des Dorfbesitzes über `P
 
 ## Datenschutz und Sicherungen
 
-GitHub Pages liefert nur die statische App aus. Beim Abruf sendet der Browser den Spielertag im Pfad und den zugeordneten Schlüssel als Authorization-Header über HTTPS an `api.clashofclans.com`. Es gibt keinen zwischengeschalteten Dienst. Die App akzeptiert keine eigene Serveradresse und folgt keinen Weiterleitungen für diese Abfrage. Die Schlüssel gehören weder ins Repository noch in URL-Parameter.
+GitHub Pages liefert nur die statische App aus. In dieser Version sendet der Browser den Spielertag im Pfad und den zugeordneten Schlüssel als Authorization-Header über HTTPS an `api.clashofclans.com`. Die lokale Windows-Version verwendet dafür **ClashHub.exe** auf deinem PC. Nur die mitgelieferte Oberfläche darf die lokale Schnittstelle im Browser aufrufen. Das Programm speichert keine Schlüssel oder Dörfer auf der Festplatte. Beide Varianten verwenden feste Ziele und folgen keinen Weiterleitungen. Die Schlüssel gehören weder ins Repository noch in URL-Parameter.
 
 ClashHub speichert Dorfprofile, Planungen und Verlauf im lokalen Browserprofil. Die API-Schlüssel liegen getrennt in IndexedDB. Jeder Eintrag wird mit Web Crypto und AES-GCM verschlüsselt, an Account und Spielertag gebunden und mit einem nicht exportierbaren Schlüssel desselben Browsers entschlüsselt. Damit bleibt der Klartext aus den gespeicherten Tabellen heraus. Die automatische Entschlüsselung ist kein Passwortschutz. Wer dein Browserprofil verwenden kann oder Skriptzugriff auf dieselbe Web-Herkunft hat, kann die Schlüssel verwenden. Auf GitHub Pages teilen sich Projekte unter `https://shaagmann.github.io` diese Herkunft. Nutze ein vertrauenswürdiges Gerät und ein eigenes Browserprofil.
 

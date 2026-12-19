@@ -8,6 +8,7 @@ import {checkNotifications,store,readToken} from './services/database'
 import {mergeState} from './services/state'
 import {sealCredential,type LocalCredential} from './services/credentials'
 import {fetchPlayer,previousHallLevels} from './services/accounts'
+import {desktop} from './services/desktop'
 import {plan} from './services/planner'
 import {duration} from './utils/game'
 import Dashboard from './modules/Dashboard'
@@ -266,7 +267,7 @@ export function App({initial,data}:{initial:State;data:Item[]}){
         })}
       </nav>
       <div className="aside-bottom">
-        <Install/>
+        {desktop?<div className="local gold">Windows · Lokale Version</div>:<Install/>}
         <div className="local"><ShieldCheck size={17}/>{issue?'Speicherfehler':pendingWrites?'Wird gespeichert …':'Lokal gespeichert'}</div>
       </div>
     </aside>

@@ -44,4 +44,6 @@
 .sync-recovery {font-size:14px}
 .sync-recovery .btn {width:100%}
 .sync-recovery .confirmed {color:var(--green)}
+.windows-download {display:grid;gap:7px;min-width:0}
+.windows-download .btn {color:var(--gold);background:#ffcb5512;border-color:#ffcb5545}
 .dialog .field textarea {overflow-wrap:anywhere;resize:vertical}

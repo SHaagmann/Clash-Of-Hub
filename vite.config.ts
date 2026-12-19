@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-export default defineConfig({
+export default defineConfig(({mode})=>({
   base:'./',
   plugins:[react(),tailwindcss(),{
     name:'clashhub-privacy',
@@ -11,10 +11,11 @@ export default defineConfig({
     transformIndexHtml(){
       return [{tag:'meta',injectTo:'head-prepend',attrs:{
         'http-equiv':'Content-Security-Policy',
-        content:"default-src 'self'; connect-src 'self' https://api.clashofclans.com https://api.ipify.org; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'"
+        content:"default-src 'self'; connect-src 'self'"+(mode==='desktop'?'':' https://api.clashofclans.com https://api.ipify.org')+"; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'"
       }}]
     },
   },VitePWA({
+    disable:mode==='desktop',
     registerType:'autoUpdate',
     includeAssets:['crest.svg','icon-192.png','icon-512.png'],
     workbox:{
@@ -34,4 +35,4 @@ export default defineConfig({
       ]
     }
   })]
-})
+}))

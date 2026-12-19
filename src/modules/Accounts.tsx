@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDownToLine, ArrowUpFromLine, ClipboardPaste, Check, ChevronRight, CirclePlus, Eye, EyeOff, ExternalLink, KeyRound, ShieldCheck, GitCompare, Medal, Pencil, RefreshCw, Shield, Trash2, Trophy, Users } from 'lucide-react'
 import { PublicIp } from '../components/PublicIp'
+import { desktop } from '../services/desktop'
+import { WindowsDownload } from '../components/WindowsDownload'
 import { HiddenProfileError, testSupercellKey } from '../services/supercell'
 import { keyInfoFor } from '../services/credentials'
 import type { KeyInfo } from '../services/keyInfo'
@@ -191,6 +193,7 @@ function AccountForm({props,editor,close}:{props:GlobalProps;editor:Editor;close
 
   async function checkKey(){
     if(busy||!keyField.current)return
+    if(desktop)setError('')
     setBusy(true)
     setTest('checking')
     try{
@@ -294,6 +297,7 @@ function AccountForm({props,editor,close}:{props:GlobalProps;editor:Editor;close
               placeholder="Entwickler-Schlüssel einfügen" onBlur={()=>setVisible(false)}
               onChange={event=>{
                 const value=event.currentTarget.value
+                setTest('ready')
                 setEntered(value.trim()?keyInfoFor(value):undefined)
                 setError('')
               }}/>
@@ -305,12 +309,17 @@ function AccountForm({props,editor,close}:{props:GlobalProps;editor:Editor;close
           <p id="key-help" className={entered?.problem?'account-error':'muted'}>
             {entered?.problem??'Verwende den langen Schlüssel aus „My Account“. Den Dorf-Token aus dem Spiel brauchst du hier nicht.'}
           </p>
+          {desktop&&<><button type="button" className="btn compact" disabled={busy||!entered||!!entered.problem} onClick={checkKey}>
+            <KeyRound size={15}/>{test==='checking'?'Wird geprüft …':'Schlüssel bei Supercell testen'}
+          </button>
+          {test==='success'&&<p role="status" className="account-active">Supercell hat den Schlüssel für die Länderliste akzeptiert.</p>}
+          {test==='failed'&&<p role="alert" className="account-error">{testError}</p>}</>}
         </div>
         <PublicIp account={existing} entered={entered}/>
         <div className="account-key-hint small">
           <ShieldCheck size={18}/><div>
             <b>Nur in diesem Browser gespeichert</b>
-            <p>Der Schlüssel geht beim Abruf direkt an Supercell und bleibt aus Backups heraus.</p>
+            <p>{desktop?'ClashHub.exe leitet den Schlüssel nur an Supercell weiter. Lass das Programm geöffnet.':'Der Schlüssel geht beim Abruf direkt an Supercell und bleibt aus Backups heraus.'}</p>
             <details className="key-explanation">
               <summary>Warum reicht der Code aus dem Spiel nicht?</summary>
               <p>Der Spielertoken bestätigt, dass das Dorf dir gehört. ClashHub liest das Spielerprofil anhand deines Spielertags. Du kannst denselben Entwickler-Schlüssel für mehrere Dörfer eintragen.</p>
@@ -363,6 +372,7 @@ function AccountForm({props,editor,close}:{props:GlobalProps;editor:Editor;close
           </button>
           <p className="small muted">Prüft den Zugriff auf die Länderliste ohne Spielertag.</p>
         </>}
+        {!desktop&&<WindowsDownload/>}
         <button type="button" className="btn compact" disabled={busy} onClick={()=>setImporting(true)}>
           <ClipboardPaste size={16}/>Dorf aus dem Spiel importieren
         </button>
@@ -415,6 +425,12 @@ export default function Accounts(props: GlobalProps) {
   }
   const totalStars = account.achievements.reduce((n, a) => n + a.stars, 0)
   return <div className="stack">
+    {desktop&&<div className="account-key-hint small">
+      <ShieldCheck size={18}/><div>
+        <b>Windows · Lokale Verbindung</b>
+        <p>Für die Synchronisierung müssen ClashHub.exe und dieser Tab geöffnet bleiben. Du kannst dein Backup von GitHub Pages importieren. Lege danach die API-Schlüssel neu an.</p>
+      </div>
+    </div>}
     <div className="between">
       <div className="row">
         <button className="btn primary" onClick={() => setForm({mode:'api'})}><CirclePlus size={18}/> Account hinzufügen</button>

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:desktop": "vite build --mode desktop --outDir desktop/web",
     "test": "node --import tsx --test --test-isolation=none tests/*.test.ts",
     "preview": "vite preview"
   },

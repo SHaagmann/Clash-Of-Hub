@@ -8,3 +8,6 @@ dist/
 .vite/
 player*.json
 backups/
+
+/desktop/web/
+/desktop/ClashHub*.exe

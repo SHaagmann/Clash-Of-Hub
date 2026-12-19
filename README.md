@@ -2,6 +2,10 @@
 
 [**ClashHub auf GitHub Pages öffnen**](https://shaagmann.github.io/Clash-Of-Hub/)
 
+[**Windows-Version herunterladen (x64)**](https://shaagmann.github.io/Clash-Of-Hub/ClashHub-Windows-x64.zip) · [Einrichtung und Datenübernahme](desktop/README.md)
+
+Falls der Browser die Antworten von Supercell nicht lesen kann, öffnet **ClashHub.exe** die App lokal und ruft die API direkt vom Windows-PC ab. Dörfer und Schlüssel bleiben im Browserprofil. Die lokale App und GitHub Pages verwenden getrennte Speicherbereiche.
+
 Deutschsprachiger Fortschritts- und Upgrade-Planer für Clash of Clans. Du kannst direkt mit dem Demo-Account „ShadowKing“ starten. Die Website ist öffentlich. Deine Accounts, Level, Pläne und Statistiken bleiben in der IndexedDB dieses Browserprofils. Eine Registrierung ist nicht erforderlich.
 
 ## Einstieg

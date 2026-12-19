@@ -1,4 +1,5 @@
 import {tokenOf} from './credentials'
+import {desktop, localRequest} from './desktop'
 
 const api='https://api.clashofclans.com/v1/'
 export class HiddenProfileError extends Error {}
@@ -32,12 +33,18 @@ async function connectionError(url:string,error:unknown){
 }
 
 async function rejection(response:Response) {
+  const prefix=desktop?'HTTP '+response.status+' · ':''
+  if(desktop&&[502,504].includes(response.status)){
+    return prefix+'ClashHub konnte Supercell nicht erreichen oder hat keine gültige Antwort erhalten. Prüfe Internetverbindung, VPN und Firewall.'
+  }
   if(response.status===403){
     const detail=await response.json().catch(()=>null)
     // Only map known reasons to local messages. Never display server strings.
     if(detail?.reason==='accessDenied.invalidIp'){
-      return 'Supercell hat deine IP-Adresse abgelehnt. Vergleiche die IP-Freigabe deines Schlüssels mit der aktuellen Verbindung.'
+      return prefix+'Supercell hat deine IP-Adresse abgelehnt. Vergleiche die angezeigte IP mit der Freigabe des Schlüssels.'
     }
+    if(detail?.reason==='localRequestDenied')return prefix+'Das lokale Programm hat die Anfrage abgelehnt. Starte ClashHub.exe erneut.'
+    if(detail?.reason==='invalidAuthorization')return prefix+'Supercell hat die Anmeldung abgelehnt. Kopiere den vollständigen aktiven Schlüssel aus dem Entwicklerportal.'
   }
   const errors:Record<number,string>={
     400:'Supercell hat die Anfrage abgelehnt. Prüfe den Spielertag.',
@@ -47,14 +54,18 @@ async function rejection(response:Response) {
     429:'Zu viele Anfragen. Bitte versuche es später erneut.',
     503:'Supercell führt Wartungsarbeiten durch. Versuche es später erneut.',
   }
-  return errors[response.status] || 'Supercell meldet einen Fehler ('+response.status+').'
+  return prefix+(errors[response.status] || 'Supercell meldet einen Fehler ('+response.status+').')
+}
+
+async function windowsRequest(path:string,token:string) {
+  try{return await localRequest(path,AbortSignal.timeout(16000),token)}
+  catch{throw new Error('Keine Verbindung zur lokalen Windows-App. Starte ClashHub.exe und lasse das Fenster geöffnet.')}
 }
 
 export async function getPlayerProfile(tag:string,token:string):Promise<unknown>{
   const url=api+'players/'+encodeURIComponent(tag)
-  let response:Response
-  try {response=await request(url,token)}
-  catch(e){throw await connectionError(url,e)}
+  const response=desktop?await windowsRequest('players/'+tag.slice(1),token)
+    :await request(url,token).catch(async e=>{throw await connectionError(url,e)})
   if(!response.ok)throw new Error(await rejection(response))
   try{return await response.json()}
   catch{throw new Error('Ungültige Antwort von Supercell.')}
@@ -64,7 +75,7 @@ export async function getPlayerProfile(tag:string,token:string):Promise<unknown>
 // tag. An OPTIONS response alone does not demonstrate a working credential.
 export async function testSupercellKey(value:string){
   const token=tokenOf(value)
-  const response=await request(api+'locations?limit=1',token).catch(()=>null)
+  const response=desktop?await windowsRequest('locations',token):await request(api+'locations?limit=1',token).catch(()=>null)
   if(response&&!response.ok)throw new Error(await rejection(response))
   const body=await response?.json().catch(()=>null)
   if(!Array.isArray(body?.items)||!Number.isInteger(body.items[0]?.id)){
