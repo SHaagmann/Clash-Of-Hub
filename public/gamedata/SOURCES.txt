@@ -1,0 +1,40 @@
+ClashHub · Quellen zu den Spieldaten v1
+
+Die Website berechnet Zeiten und Kosten mit einer lokalen Momentaufnahme.
+Spielupdates und zeitlich begrenzte Aktionen können die Werte verändern.
+Datenstand des Basiskatalogs 24. November 2026, ergänzt um die Blizzardaxt
+aus dem Fertigungsereignis vom Dezember 2026.
+
+ClashKing Assets · ClashKingInc
+https://github.com/ClashKingInc/ClashKingAssets/tree/996a639ec887560bead815f76bc3942d1c931930
+Gebäude, Fallen, Truppen, Zauber, Helden, Ausrüstung, Begleiter, Wächter,
+deutsche Namen und Spielgrafiken. Für ClashHub gefiltert, zusammengeführt
+und auf Ziellevel umgerechnet. GNU GPL v3, siehe ClashKing-LICENSE.txt.
+
+clash-of-clans-data · Copyright (c) 2026 Christopher Pezza
+https://github.com/chiefpansancolt/clash-of-clans-data/tree/7afaa0375e5865c04021836a3a4192ffcfea092d
+Baukosten und Zeiten einzelner Armee- und Verstärkungslager der Bauarbeiterbasis.
+Die Zeiten wurden in Sekunden umgerechnet. MIT-Lizenz, siehe Camps-LICENSE.txt.
+
+Clash of Clans data · Goblins Farm
+https://github.com/GoblinsFarm/clash-of-clans-data/tree/25ebfb777bf7aab497fc23873bc3fc2298f4cc39
+https://goblinsfarm.com/wiki/
+Die Erzpreise der Blizzardaxt wurden aufgeschlüsselt, die Freischaltstufen
+an die Angaben von Supercell angepasst und die Forschungszeit für
+Barbaren-Level 2 ergänzt. CC BY 4.0, siehe GoblinsFarm-LICENSE.txt.
+https://creativecommons.org/licenses/by/4.0/
+
+Supercell Oy · Hinweise zu Spielupdates
+https://supercell.com/en/games/clashofclans/de/blog/release-notes/das-clash-der-titanen-update-geht-live/
+https://supercell.com/en/games/clashofclans/de/blog/news/heiz-die-schmiede-an-es-wird-zeit-fuer-das-fertigungsereignis-2/
+
+Quellcode und Hinweise zur Berechnung
+https://github.com/SHaagmann/Clash-Of-Hub/blob/main/scripts/update-gamedata.py
+https://github.com/SHaagmann/Clash-Of-Hub/blob/main/docs/sources.md
+
+Weitere Bildquellen
+https://github.com/SHaagmann/Clash-Of-Hub/blob/main/docs/art.md
+
+ClashHub ist ein inoffizielles Fanprojekt. Supercell hat diese Inhalte weder
+erstellt noch genehmigt und ist für sie nicht verantwortlich.
+https://supercell.com/en/fan-content-policy/

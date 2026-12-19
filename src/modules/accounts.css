@@ -1,0 +1,24 @@
+.account-card.selected { border-color: color-mix(in srgb, var(--gold) 50%, var(--border)); }
+.account-card { min-width: 0; overflow-wrap: anywhere; }
+.account-card > :last-child { margin-top: auto; }
+.account-profile { min-width: 0; flex-wrap: nowrap; }
+.account-profile h3 { font-size: 17px; }
+.account-card .row:is(.gold) { gap: 6px; }
+.account-active { display: inline-flex; gap: 5px; align-items: center; color: var(--green); font-size: 13px; font-weight: 600; }
+.account-progress { margin-top: 8px; }
+.account-stats, .account-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.account-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.account-stats strong { display: block; font-size: 17px; overflow-wrap: anywhere; }
+.account-stats .row { gap: 6px; }
+.account-error { color: #ff9a9a; }
+.account-toggle { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
+.account-toggle input[type=checkbox] { width: 18px; height: 18px; min-height: 0; accent-color: var(--gold); margin-top: 2px; flex: none; }
+.account-toggle span { display: block; }
+.account-toggle .small { margin-top: 3px; }
+@media (max-width: 760px) {
+  .account-stats { grid-template-columns: 1fr 1fr; }
+  .account-fields label { align-self: end; }
+}
+@media (max-width: 380px) {
+  .account-fields { grid-template-columns: 1fr; }
+}
